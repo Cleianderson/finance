@@ -1,0 +1,548 @@
+import { createClient } from "@supabase/supabase-js";
+
+const LEGACY_STORAGE_KEY = "nexo-finance-data-v1";
+const categoryIcons = {
+  Moradia: "⌂",
+  Alimentação: "◒",
+  Transporte: "↗",
+  Saúde: "✚",
+  Lazer: "♡",
+  Educação: "▣",
+  Assinaturas: "▤",
+  Salário: "↗",
+  Freelance: "✦",
+  Outros: "◈",
+};
+const defaultBudgets = {
+  Moradia: 1800,
+  Alimentação: 900,
+  Transporte: 450,
+  Saúde: 300,
+  Lazer: 350,
+  Educação: 250,
+  Assinaturas: 120,
+  Outros: 200,
+};
+
+const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const monthFormat = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" });
+const dateFormat = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
+const today = new Date();
+const monthKey = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+const todayString = () => `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+const byId = (id) => document.getElementById(id);
+
+let supabase;
+let currentUser;
+let selectedMonth = monthKey(today);
+let transactionType = "expense";
+let state = { transactions: [], budgets: { ...defaultBudgets } };
+let monthLoadId = 0;
+
+const escapeHTML = (value) => String(value).replace(/[&<>"']/g, (char) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+}[char]));
+const monthTransactions = () => state.transactions
+  .filter((transaction) => transaction.date.slice(0, 7) === selectedMonth)
+  .sort((a, b) => b.date.localeCompare(a.date));
+const sum = (transactions, type) => transactions
+  .filter((transaction) => transaction.type === type)
+  .reduce((total, transaction) => total + Number(transaction.amount), 0);
+
+function showAuthStatus(message, type = "") {
+  const status = byId("auth-status");
+  status.textContent = message;
+  status.className = `auth-status ${type}`.trim();
+}
+
+function showAppNotice(message, isError = false, canRetry = false) {
+  const notice = byId("app-notice");
+  byId("app-notice-text").textContent = message;
+  byId("retry-data").classList.toggle("hidden", !canRetry);
+  notice.classList.toggle("error", isError);
+  notice.classList.remove("hidden");
+}
+
+function hideAppNotice() {
+  byId("app-notice").classList.add("hidden");
+}
+
+function dateLabel(dateString) {
+  const date = new Date(`${dateString}T12:00:00`);
+  return dateFormat.format(date).replace(".", "");
+}
+
+function categoryIcon(category) {
+  return categoryIcons[category] || "◈";
+}
+
+function renderOverview() {
+  const transactions = monthTransactions();
+  const income = sum(transactions, "income");
+  const expenses = sum(transactions, "expense");
+  const budgetTotal = Object.values(state.budgets).reduce((total, value) => total + Number(value || 0), 0);
+  const usage = budgetTotal ? Math.round((expenses / budgetTotal) * 100) : 0;
+  byId("balance-total").textContent = money.format(income - expenses);
+  byId("income-total").textContent = money.format(income);
+  byId("expense-total").textContent = money.format(expenses);
+  byId("savings-rate").textContent = `${income ? Math.max(0, Math.round(((income - expenses) / income) * 100)) : 0}%`;
+  byId("budget-used").textContent = `${usage}%`;
+  byId("budget-caption").textContent = budgetTotal ? `de ${money.format(budgetTotal)} planejados` : "do seu limite mensal";
+  byId("budget-progress").style.width = `${Math.min(usage, 100)}%`;
+  byId("budget-spent").textContent = money.format(expenses);
+
+  const recent = transactions.slice(0, 5);
+  byId("recent-transactions").innerHTML = recent.map((transaction) => `
+    <div class="transaction-row">
+      <div class="transaction-icon ${transaction.type}">${categoryIcon(escapeHTML(transaction.category))}</div>
+      <div class="transaction-info"><strong>${escapeHTML(transaction.description)}</strong><span>${escapeHTML(transaction.category)} · ${dateLabel(transaction.date)}</span></div>
+      <div class="transaction-amount ${transaction.type}">${transaction.type === "income" ? "+" : "−"} ${money.format(transaction.amount)}</div>
+    </div>`).join("");
+  byId("recent-transactions").classList.toggle("hidden", recent.length === 0);
+  byId("recent-empty").classList.toggle("hidden", recent.length !== 0);
+
+  const categoryTotals = transactions.filter((item) => item.type === "expense").reduce((totals, transaction) => {
+    totals[transaction.category] = (totals[transaction.category] || 0) + Number(transaction.amount);
+    return totals;
+  }, {});
+  const categories = Object.entries(categoryTotals).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  byId("category-spend-total").textContent = money.format(expenses);
+  byId("category-bars").innerHTML = categories.length
+    ? categories.map(([category, amount]) => `
+      <div class="category-item">
+        <div class="category-bar-heading"><span>${escapeHTML(category)}</span><strong>${money.format(amount)}</strong></div>
+        <div class="category-track"><span style="width:${expenses ? Math.max(2, (amount / expenses) * 100) : 0}%"></span></div>
+      </div>`).join("")
+    : '<div class="empty-category">Sem despesas registradas neste mês.</div>';
+}
+
+function renderTransactions() {
+  const query = byId("transaction-search").value.trim().toLocaleLowerCase("pt-BR");
+  const transactions = monthTransactions().filter((transaction) =>
+    `${transaction.description} ${transaction.category}`.toLocaleLowerCase("pt-BR").includes(query));
+  byId("transaction-count").textContent = `${transactions.length} ${transactions.length === 1 ? "lançamento" : "lançamentos"}`;
+  byId("transaction-table").innerHTML = transactions.map((transaction) => `
+    <tr>
+      <td><div class="table-description"><span class="transaction-icon ${transaction.type}">${categoryIcon(escapeHTML(transaction.category))}</span>${escapeHTML(transaction.description)}</div></td>
+      <td><span class="table-category">${escapeHTML(transaction.category)}</span></td>
+      <td>${dateLabel(transaction.date)}</td>
+      <td class="table-value ${transaction.type}">${transaction.type === "income" ? "+" : "−"} ${money.format(transaction.amount)}</td>
+      <td><button class="delete-button" data-delete="${escapeHTML(transaction.id)}" aria-label="Excluir ${escapeHTML(transaction.description)}">×</button></td>
+    </tr>`).join("");
+  byId("transactions-empty").classList.toggle("hidden", transactions.length !== 0);
+  byId("transaction-table").closest("table").classList.toggle("hidden", transactions.length === 0);
+}
+
+function renderPlanning() {
+  const expenses = monthTransactions().filter((item) => item.type === "expense");
+  const totalSpent = sum(expenses, "expense");
+  const limit = Object.values(state.budgets).reduce((total, value) => total + Number(value || 0), 0);
+  byId("plan-limit").textContent = money.format(limit);
+  byId("plan-spent").textContent = money.format(totalSpent);
+  byId("plan-remaining").textContent = money.format(limit - totalSpent);
+  byId("side-plan-total").textContent = money.format(limit);
+  byId("side-plan-spent").textContent = money.format(totalSpent);
+  byId("plan-insight-title").textContent = totalSpent > limit
+    ? "Você passou do limite planejado."
+    : totalSpent > limit * 0.75 && limit > 0
+      ? "Você está chegando ao seu limite."
+      : "Tudo começa com um plano.";
+  byId("plan-insight-copy").textContent = limit
+    ? `${money.format(Math.max(0, limit - totalSpent))} disponíveis no orçamento deste mês.`
+    : "Defina limites para suas categorias e acompanhe seu progresso aqui.";
+  const categories = Object.keys(state.budgets).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  byId("plan-list").innerHTML = categories.map((category) => {
+    const spent = expenses.filter((item) => item.category === category).reduce((total, item) => total + Number(item.amount), 0);
+    const budget = Number(state.budgets[category] || 0);
+    const percent = budget ? Math.round((spent / budget) * 100) : 0;
+    return `<div class="plan-row">
+      <div class="plan-category"><span class="plan-dot"></span>${escapeHTML(category)}</div>
+      <div class="plan-progress"><div class="category-track"><span style="width:${Math.min(percent, 100)}%;${percent > 100 ? "background:#e57882" : ""}"></span></div><small>${money.format(spent)} gastos · ${percent}%</small></div>
+      <input class="plan-budget" type="number" min="0" step="10" value="${budget}" data-budget="${escapeHTML(category)}" aria-label="Limite mensal para ${escapeHTML(category)}" />
+    </div>`;
+  }).join("");
+}
+
+function renderAll() {
+  document.querySelectorAll('input[type="month"]').forEach((input) => { input.value = selectedMonth; });
+  byId("today-label").textContent = new Intl.DateTimeFormat("pt-BR", {
+    weekday: "long", day: "numeric", month: "long",
+  }).format(today).toLocaleUpperCase("pt-BR");
+  document.querySelectorAll(".month-picker").forEach((picker) => {
+    picker.setAttribute("title", `Exibindo ${monthFormat.format(new Date(`${selectedMonth}-15T12:00:00`))}`);
+  });
+  renderOverview();
+  renderTransactions();
+  renderPlanning();
+}
+
+function showView(viewName) {
+  document.querySelectorAll(".view").forEach((view) => view.classList.toggle("active", view.id === `${viewName}-view`));
+  document.querySelectorAll("[data-view]").forEach((button) => button.classList.toggle("active", button.dataset.view === viewName));
+  const titles = { overview: "Visão geral", transactions: "Lançamentos", planning: "Planejamento" };
+  byId("page-title").textContent = titles[viewName];
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function updateCategories() {
+  const select = byId("transaction-category");
+  const incomeCategories = ["Salário", "Freelance", "Outros"];
+  const categories = transactionType === "income"
+    ? incomeCategories
+    : [...new Set([...Object.keys(state.budgets), "Outros"])].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  select.innerHTML = categories.map((category) => `<option value="${escapeHTML(category)}">${escapeHTML(category)}</option>`).join("");
+}
+
+function showLegacyImport() {
+  const importedKey = `${LEGACY_STORAGE_KEY}-imported-${currentUser.id}`;
+  try {
+    const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+    byId("legacy-import").classList.toggle("hidden", !legacy || localStorage.getItem(importedKey) === "true");
+  } catch (error) {
+    console.error("Não foi possível verificar os dados locais antigos.", error);
+    byId("legacy-import").classList.add("hidden");
+  }
+}
+
+async function loadMonthData() {
+  if (!supabase || !currentUser) return;
+  const requestId = ++monthLoadId;
+  const start = `${selectedMonth}-01`;
+  const nextMonth = new Date(`${selectedMonth}-01T12:00:00`);
+  nextMonth.setMonth(nextMonth.getMonth() + 1);
+  const end = `${nextMonth.getFullYear()}-${String(nextMonth.getMonth() + 1).padStart(2, "0")}-01`;
+  try {
+    const [transactionsResult, budgetsResult] = await Promise.all([
+      supabase.from("transactions")
+        .select("id,description,category,amount,type,transaction_date")
+        .gte("transaction_date", start)
+        .lt("transaction_date", end)
+        .order("transaction_date", { ascending: false }),
+      supabase.from("budgets").select("category,amount").eq("month_start", start),
+    ]);
+    if (transactionsResult.error) throw transactionsResult.error;
+    if (budgetsResult.error) throw budgetsResult.error;
+    if (requestId !== monthLoadId || !currentUser) return;
+    state.transactions = transactionsResult.data.map((transaction) => ({
+      id: transaction.id,
+      description: transaction.description,
+      category: transaction.category,
+      amount: Number(transaction.amount),
+      type: transaction.type,
+      date: transaction.transaction_date,
+    }));
+    state.budgets = {
+      ...defaultBudgets,
+      ...Object.fromEntries(budgetsResult.data.map((budget) => [budget.category, Number(budget.amount)])),
+    };
+    renderAll();
+    hideAppNotice();
+  } catch (error) {
+    if (requestId !== monthLoadId) return;
+    console.error("Falha ao carregar os dados financeiros.", error);
+    showAppNotice(`Não foi possível carregar os dados do banco: ${error.message || "erro desconhecido"}.`, true, true);
+  }
+}
+
+async function startSession(user) {
+  if (currentUser?.id === user.id && !byId("app-shell").hidden) return;
+  currentUser = user;
+  byId("auth-screen").hidden = true;
+  byId("app-shell").hidden = false;
+  showLegacyImport();
+  showAppNotice("Carregando seus dados…");
+  await loadMonthData();
+}
+
+function endSession() {
+  currentUser = undefined;
+  monthLoadId += 1;
+  state = { transactions: [], budgets: { ...defaultBudgets } };
+  byId("app-shell").hidden = true;
+  byId("auth-screen").hidden = false;
+  byId("legacy-import").classList.add("hidden");
+  hideAppNotice();
+  showAuthStatus("");
+}
+
+function openTransactionModal() {
+  const form = byId("transaction-form");
+  form.reset();
+  form.elements.date.value = todayString();
+  transactionType = "expense";
+  form.elements.type.value = transactionType;
+  document.querySelectorAll(".type-option").forEach((button) => button.classList.toggle("active", button.dataset.type === transactionType));
+  updateCategories();
+  byId("transaction-modal").showModal();
+  form.elements.description.focus();
+}
+
+async function sendMagicLink(event) {
+  event.preventDefault();
+  if (!supabase) return;
+  const button = byId("auth-form").querySelector('button[type="submit"]');
+  button.disabled = true;
+  button.textContent = "Enviando…";
+  showAuthStatus("");
+  try {
+    const { error } = await supabase.auth.signInWithOtp({
+      email: byId("auth-email").value.trim(),
+      options: { shouldCreateUser: false, emailRedirectTo: window.location.origin },
+    });
+    if (error) throw error;
+    showAuthStatus("Se o e-mail estiver cadastrado, enviaremos um link para entrar.", "success");
+  } catch (error) {
+    console.error("Não foi possível enviar o link de acesso.", error);
+    showAuthStatus(`Não foi possível enviar o link: ${error.message || "erro desconhecido"}.`, "error");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Enviar link de acesso";
+  }
+}
+
+async function saveBudget(category, amount) {
+  const { error } = await supabase.from("budgets").upsert({
+    user_id: currentUser.id,
+    month_start: `${selectedMonth}-01`,
+    category,
+    amount,
+  }, { onConflict: "user_id,month_start,category" });
+  if (error) throw error;
+}
+
+document.querySelectorAll("[data-view]").forEach((button) => button.addEventListener("click", () => showView(button.dataset.view)));
+document.querySelectorAll("[data-navigate]").forEach((button) => button.addEventListener("click", () => showView(button.dataset.navigate)));
+document.querySelectorAll("[data-open-transaction]").forEach((button) => button.addEventListener("click", openTransactionModal));
+document.querySelectorAll("[data-close-modal]").forEach((button) => button.addEventListener("click", () => byId("transaction-modal").close()));
+document.querySelectorAll(".type-option").forEach((button) => button.addEventListener("click", () => {
+  transactionType = button.dataset.type;
+  byId("transaction-form").elements.type.value = transactionType;
+  document.querySelectorAll(".type-option").forEach((option) => option.classList.toggle("active", option === button));
+  updateCategories();
+}));
+
+document.querySelectorAll('input[type="month"]').forEach((input) => input.addEventListener("change", () => {
+  if (!input.value) return;
+  selectedMonth = input.value;
+  state.transactions = [];
+  state.budgets = { ...defaultBudgets };
+  renderAll();
+  showAppNotice("Carregando dados do mês…");
+  void loadMonthData();
+}));
+byId("transaction-search").addEventListener("input", renderTransactions);
+byId("auth-form").addEventListener("submit", sendMagicLink);
+
+byId("transaction-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const formData = new FormData(form);
+  const amount = Number(formData.get("amount"));
+  if (!Number.isFinite(amount) || amount <= 0) {
+    window.alert("Informe um valor maior que zero.");
+    return;
+  }
+  const saveButton = form.querySelector('button[type="submit"]');
+  saveButton.disabled = true;
+  try {
+    const { error } = await supabase.from("transactions").insert({
+      user_id: currentUser.id,
+      description: String(formData.get("description")).trim(),
+      category: String(formData.get("category")),
+      amount,
+      type: String(formData.get("type")),
+      transaction_date: String(formData.get("date")),
+    });
+    if (error) throw error;
+    const dateMonth = String(formData.get("date")).slice(0, 7);
+    if (dateMonth !== selectedMonth) selectedMonth = dateMonth;
+    byId("transaction-modal").close();
+    await loadMonthData();
+  } catch (error) {
+    console.error("Não foi possível salvar o lançamento.", error);
+    showAppNotice(`Não foi possível salvar o lançamento: ${error.message || "erro desconhecido"}.`, true);
+  } finally {
+    saveButton.disabled = false;
+  }
+});
+
+byId("transaction-table").addEventListener("click", async (event) => {
+  const deleteButton = event.target.closest("[data-delete]");
+  if (!deleteButton) return;
+  const transaction = state.transactions.find((item) => item.id === deleteButton.dataset.delete);
+  if (!transaction || !window.confirm(`Excluir o lançamento "${transaction.description}"?`)) return;
+  try {
+    const { error } = await supabase.from("transactions").delete().eq("id", transaction.id);
+    if (error) throw error;
+    state.transactions = state.transactions.filter((item) => item.id !== transaction.id);
+    renderAll();
+  } catch (error) {
+    console.error("Não foi possível excluir o lançamento.", error);
+    showAppNotice(`Não foi possível excluir o lançamento: ${error.message || "erro desconhecido"}.`, true);
+  }
+});
+
+byId("plan-list").addEventListener("change", async (event) => {
+  const input = event.target.closest("[data-budget]");
+  if (!input) return;
+  const value = Number(input.value);
+  if (!Number.isFinite(value) || value < 0) {
+    window.alert("O limite precisa ser um valor igual ou maior que zero.");
+    input.value = state.budgets[input.dataset.budget] || 0;
+    return;
+  }
+  try {
+    await saveBudget(input.dataset.budget, value);
+    state.budgets[input.dataset.budget] = value;
+    renderAll();
+    hideAppNotice();
+  } catch (error) {
+    console.error("Não foi possível salvar o limite mensal.", error);
+    showAppNotice(`Não foi possível salvar o limite: ${error.message || "erro desconhecido"}.`, true);
+    input.value = state.budgets[input.dataset.budget] || 0;
+  }
+});
+
+byId("add-category").addEventListener("click", async () => {
+  const category = window.prompt("Qual categoria você quer planejar?");
+  if (category === null) return;
+  const name = category.trim();
+  if (!name) {
+    window.alert("Digite um nome para a categoria.");
+    return;
+  }
+  if (Object.keys(state.budgets).some((item) => item.toLocaleLowerCase("pt-BR") === name.toLocaleLowerCase("pt-BR"))) {
+    window.alert("Essa categoria já existe.");
+    return;
+  }
+  const amount = window.prompt(`Qual o limite mensal para ${name}?`, "0");
+  if (amount === null) return;
+  const budget = Number(amount.replace(",", "."));
+  if (!Number.isFinite(budget) || budget < 0) {
+    window.alert("Informe um limite válido igual ou maior que zero.");
+    return;
+  }
+  try {
+    await saveBudget(name, budget);
+    state.budgets[name] = budget;
+    renderAll();
+    hideAppNotice();
+  } catch (error) {
+    console.error("Não foi possível salvar a nova categoria.", error);
+    showAppNotice(`Não foi possível salvar a categoria: ${error.message || "erro desconhecido"}.`, true);
+  }
+});
+
+byId("sign-out").addEventListener("click", async () => {
+  const { error } = await supabase.auth.signOut();
+  if (error) {
+    console.error("Não foi possível sair da conta.", error);
+    showAppNotice(`Não foi possível encerrar a sessão: ${error.message || "erro desconhecido"}.`, true);
+    return;
+  }
+  endSession();
+});
+
+byId("retry-data").addEventListener("click", () => {
+  showAppNotice("Carregando seus dados…");
+  void loadMonthData();
+});
+
+byId("dismiss-import").addEventListener("click", () => byId("legacy-import").classList.add("hidden"));
+byId("import-local-data").addEventListener("click", async () => {
+  let legacy;
+  try {
+    legacy = JSON.parse(localStorage.getItem(LEGACY_STORAGE_KEY) || "null");
+  } catch (error) {
+    console.error("Os dados antigos deste navegador não puderam ser lidos.", error);
+    showAppNotice("Os dados antigos deste navegador estão inválidos e não foram importados.", true);
+    return;
+  }
+  if (!legacy || !Array.isArray(legacy.transactions) || !legacy.budgets) {
+    byId("legacy-import").classList.add("hidden");
+    showAppNotice("Não encontramos dados antigos válidos para importar.", true);
+    return;
+  }
+  const transactions = legacy.transactions.filter((item) =>
+    item.description && item.category && Number(item.amount) > 0 && ["income", "expense"].includes(item.type) && /^\d{4}-\d{2}-\d{2}$/.test(item.date))
+    .map((item) => ({
+      id: item.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.id)
+        ? item.id
+        : crypto.randomUUID(),
+      user_id: currentUser.id,
+      description: String(item.description).slice(0, 70),
+      category: String(item.category),
+      amount: Number(item.amount),
+      type: item.type,
+      transaction_date: item.date,
+    }));
+  const budgets = Object.entries(legacy.budgets)
+    .filter(([category, amount]) => category.trim() && Number.isFinite(Number(amount)) && Number(amount) >= 0)
+    .map(([category, amount]) => ({
+      user_id: currentUser.id,
+      month_start: `${selectedMonth}-01`,
+      category: category.trim().slice(0, 70),
+      amount: Number(amount),
+    }));
+  try {
+    if (transactions.length) {
+      const { error } = await supabase.from("transactions").upsert(transactions, { onConflict: "id", ignoreDuplicates: true });
+      if (error) throw error;
+    }
+    if (budgets.length) {
+      const { error } = await supabase.from("budgets").upsert(budgets, { onConflict: "user_id,month_start,category", ignoreDuplicates: true });
+      if (error) throw error;
+    }
+    localStorage.setItem(`${LEGACY_STORAGE_KEY}-imported-${currentUser.id}`, "true");
+    byId("legacy-import").classList.add("hidden");
+    showAppNotice("Os dados deste navegador foram importados.");
+    await loadMonthData();
+  } catch (error) {
+    console.error("Não foi possível importar os dados antigos.", error);
+    showAppNotice(`Não foi possível concluir a importação: ${error.message || "erro desconhecido"}.`, true);
+  }
+});
+
+async function initialize() {
+  const { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key } = import.meta.env;
+  if (!url || !key) {
+    showAuthStatus("A conexão com o banco não está configurada. Defina VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY no ambiente.", "error");
+    byId("auth-form").querySelector('button[type="submit"]').disabled = true;
+    return;
+  }
+  try {
+    supabase = createClient(url, key);
+  } catch (error) {
+    console.error("A configuração do banco está inválida.", error);
+    showAuthStatus(`A configuração do banco está inválida: ${error.message || "verifique a URL e a chave pública"}.`, "error");
+    byId("auth-form").querySelector('button[type="submit"]').disabled = true;
+    return;
+  }
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (event === "SIGNED_OUT") {
+      endSession();
+      return;
+    }
+    if (event === "SIGNED_IN" && session?.user) {
+      window.setTimeout(() => { void startSession(session.user); }, 0);
+    }
+  });
+  let data;
+  let error;
+  try {
+    ({ data, error } = await supabase.auth.getSession());
+  } catch (sessionError) {
+    console.error("Não foi possível verificar sua sessão.", sessionError);
+    showAuthStatus(`Não foi possível verificar o acesso: ${sessionError.message || "erro desconhecido"}.`, "error");
+    return;
+  }
+  if (error) {
+    console.error("Não foi possível verificar sua sessão.", error);
+    showAuthStatus(`Não foi possível verificar o acesso: ${error.message}.`, "error");
+    return;
+  }
+  if (data.session?.user) await startSession(data.session.user);
+}
+
+updateCategories();
+void initialize();
