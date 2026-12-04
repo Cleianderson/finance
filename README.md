@@ -12,10 +12,11 @@ Aplicação web responsiva com lançamentos e orçamento mensal. O navegador usa
 
 1. Crie um projeto no [Supabase Dashboard](https://supabase.com/dashboard). Guarde a **Project URL**.
 2. No **SQL Editor**, execute o conteúdo de [`supabase-schema.sql`](./supabase-schema.sql). O script cria as tabelas e políticas de Row Level Security (RLS).
-3. Crie seu usuário em **Authentication → Users**. O app envia links mágicos e usa `shouldCreateUser: false`, então não cria contas automaticamente. Mantenha o cadastro público desativado e cadastre somente a conta que você vai usar.
+3. Mantenha o usuário existente em **Authentication → Users**. O app não cria contas nem usuários novos; o login normal é por e-mail e senha. Não exclua e recrie o usuário: os lançamentos pertencem ao ID dele.
 4. Em **Authentication → URL Configuration**, mantenha a URL de produção como **Site URL**. Em **Redirect URLs**, permita `http://localhost:5173` para desenvolvimento local. Depois do deploy, adicione também a URL exata de produção, por exemplo `https://seu-projeto.vercel.app`. Só permita URLs de preview da Vercel se realmente for usá-las.
-5. Configure o envio de e-mails em **Authentication → SMTP Settings**. O SMTP padrão é para testes: só envia para endereços autorizados na organização e tem limites baixos. Para receber links fora dessas condições ou usar o app em produção, configure um provedor SMTP próprio.
-6. No painel do projeto, abra **Connect** ou **Project Settings → API Keys** e copie a **Publishable key** (`sb_publishable_...`).
+5. Se a conta foi criada originalmente com link mágico e ainda não tem senha, use **Esqueci minha senha** na tela de login uma vez para defini-la. A redefinição é feita pelo e-mail de recuperação e retorna ao domínio permitido.
+6. Configure o envio de e-mails em **Authentication → SMTP Settings** para recuperação de senha. O SMTP padrão é para testes: só envia para endereços autorizados na organização e tem limites baixos. Configure um provedor SMTP próprio se o e-mail de recuperação não chegar.
+7. No painel do projeto, abra **Connect** ou **Project Settings → API Keys** e copie a **Publishable key** (`sb_publishable_...`).
 
 Use a chave **Publishable** no navegador: ela é pública por definição, e não substitui autenticação nem RLS. Nunca use `sb_secret_...`, `service_role` ou outra chave secreta em variáveis `VITE_*`, no frontend ou no repositório.
 
@@ -52,7 +53,9 @@ Abra `http://localhost:5173` e entre com o e-mail cadastrado. O `.env.local` é 
 ## Documentação oficial
 
 - [Chaves de API Supabase](https://supabase.com/docs/guides/getting-started/api-keys)
-- [Login por link mágico](https://supabase.com/docs/guides/auth/auth-email-passwordless)
+- [Autenticação com senha](https://supabase.com/docs/guides/auth/passwords)
+- [Login com e-mail e senha](https://supabase.com/docs/reference/javascript/auth-signinwithpassword)
+- [Recuperação de senha](https://supabase.com/docs/reference/javascript/auth-resetpasswordforemail)
 - [URLs de redirecionamento Auth](https://supabase.com/docs/guides/auth/redirect-urls)
 - [Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security)
 - [SMTP para e-mails Auth](https://supabase.com/docs/guides/auth/auth-smtp)

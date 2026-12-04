@@ -36,6 +36,7 @@ let supabase;
 let currentUser;
 let selectedMonth = monthKey(today);
 let transactionType = "expense";
+let passwordRecoveryMode = false;
 let state = { transactions: [], budgets: { ...defaultBudgets } };
 let monthLoadId = 0;
 
@@ -257,12 +258,26 @@ async function startSession(user) {
 function endSession() {
   currentUser = undefined;
   monthLoadId += 1;
+  passwordRecoveryMode = false;
   state = { transactions: [], budgets: { ...defaultBudgets } };
+  byId("auth-password").value = "";
+  byId("new-password").value = "";
+  byId("confirm-password").value = "";
   byId("app-shell").hidden = true;
   byId("auth-screen").hidden = false;
+  byId("auth-form").classList.remove("hidden");
+  byId("password-update-form").classList.add("hidden");
   byId("legacy-import").classList.add("hidden");
   hideAppNotice();
   showAuthStatus("");
+}
+
+function showPasswordRecoveryForm() {
+  passwordRecoveryMode = true;
+  byId("password-update-form").reset();
+  byId("auth-form").classList.add("hidden");
+  byId("password-update-form").classList.remove("hidden");
+  showAuthStatus("Defina uma senha nova para continuar.");
 }
 
 function openTransactionModal() {
@@ -277,26 +292,78 @@ function openTransactionModal() {
   form.elements.description.focus();
 }
 
-async function sendMagicLink(event) {
+async function signInWithPassword(event) {
   event.preventDefault();
   if (!supabase) return;
   const button = byId("auth-form").querySelector('button[type="submit"]');
   button.disabled = true;
-  button.textContent = "Enviando…";
+  button.textContent = "Entrando…";
   showAuthStatus("");
   try {
-    const { error } = await supabase.auth.signInWithOtp({
+    const { data, error } = await supabase.auth.signInWithPassword({
       email: byId("auth-email").value.trim(),
-      options: { shouldCreateUser: false, emailRedirectTo: window.location.origin },
+      password: byId("auth-password").value,
     });
     if (error) throw error;
-    showAuthStatus("Se o e-mail estiver cadastrado, enviaremos um link para entrar.", "success");
+    if (data.user) await startSession(data.user);
   } catch (error) {
-    console.error("Não foi possível enviar o link de acesso.", error);
-    showAuthStatus(`Não foi possível enviar o link: ${error.message || "erro desconhecido"}.`, "error");
+    console.error("Não foi possível entrar com e-mail e senha.", error);
+    showAuthStatus("Não foi possível entrar. Confira o e-mail e a senha; se ainda não definiu uma senha, use “Esqueci minha senha”.", "error");
   } finally {
     button.disabled = false;
-    button.textContent = "Enviar link de acesso";
+    button.textContent = "Entrar";
+  }
+}
+
+async function sendPasswordRecovery(event) {
+  event.preventDefault();
+  if (!supabase) return;
+  const emailInput = byId("auth-email");
+  if (!emailInput.reportValidity()) return;
+  const button = byId("forgot-password");
+  button.disabled = true;
+  showAuthStatus("");
+  try {
+    const { error } = await supabase.auth.resetPasswordForEmail(emailInput.value.trim(), {
+      redirectTo: window.location.origin,
+    });
+    if (error) throw error;
+    showAuthStatus("Se o e-mail estiver cadastrado, você receberá as instruções para criar uma senha.", "success");
+  } catch (error) {
+    console.error("Não foi possível solicitar a redefinição de senha.", error);
+    showAuthStatus(`Não foi possível solicitar a redefinição: ${error.message || "erro desconhecido"}.`, "error");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function updatePassword(event) {
+  event.preventDefault();
+  const password = byId("new-password").value;
+  if (password.length < 8) {
+    showAuthStatus("A senha precisa ter pelo menos 8 caracteres.", "error");
+    return;
+  }
+  if (password !== byId("confirm-password").value) {
+    showAuthStatus("As senhas não coincidem.", "error");
+    return;
+  }
+  const button = byId("password-update-form").querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const { data, error } = await supabase.auth.updateUser({ password });
+    if (error) throw error;
+    passwordRecoveryMode = false;
+    byId("auth-password").value = "";
+    byId("password-update-form").reset();
+    window.history.replaceState(null, "", window.location.pathname);
+    showAuthStatus("Senha atualizada. Entrando…", "success");
+    if (data.user) await startSession(data.user);
+  } catch (error) {
+    console.error("Não foi possível atualizar a senha.", error);
+    showAuthStatus(`Não foi possível atualizar a senha: ${error.message || "erro desconhecido"}.`, "error");
+  } finally {
+    button.disabled = false;
   }
 }
 
@@ -331,7 +398,9 @@ document.querySelectorAll('input[type="month"]').forEach((input) => input.addEve
   void loadMonthData();
 }));
 byId("transaction-search").addEventListener("input", renderTransactions);
-byId("auth-form").addEventListener("submit", sendMagicLink);
+byId("auth-form").addEventListener("submit", signInWithPassword);
+byId("forgot-password").addEventListener("click", sendPasswordRecovery);
+byId("password-update-form").addEventListener("submit", updatePassword);
 
 byId("transaction-form").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -508,6 +577,7 @@ async function initialize() {
   if (!url || !key) {
     showAuthStatus("A conexão com o banco não está configurada. Defina VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY no ambiente.", "error");
     byId("auth-form").querySelector('button[type="submit"]').disabled = true;
+    byId("forgot-password").disabled = true;
     return;
   }
   try {
@@ -516,14 +586,22 @@ async function initialize() {
     console.error("A configuração do banco está inválida.", error);
     showAuthStatus(`A configuração do banco está inválida: ${error.message || "verifique a URL e a chave pública"}.`, "error");
     byId("auth-form").querySelector('button[type="submit"]').disabled = true;
+    byId("forgot-password").disabled = true;
     return;
   }
+  const recoveryParams = new URLSearchParams(window.location.hash.slice(1));
+  passwordRecoveryMode = recoveryParams.get("type") === "recovery";
   supabase.auth.onAuthStateChange((event, session) => {
     if (event === "SIGNED_OUT") {
       endSession();
       return;
     }
+    if (event === "PASSWORD_RECOVERY") {
+      showPasswordRecoveryForm();
+      return;
+    }
     if (event === "SIGNED_IN" && session?.user) {
+      if (passwordRecoveryMode) return;
       window.setTimeout(() => { void startSession(session.user); }, 0);
     }
   });
@@ -541,7 +619,14 @@ async function initialize() {
     showAuthStatus(`Não foi possível verificar o acesso: ${error.message}.`, "error");
     return;
   }
-  if (data.session?.user) await startSession(data.session.user);
+  if (data.session?.user && passwordRecoveryMode) {
+    showPasswordRecoveryForm();
+  } else if (data.session?.user) {
+    await startSession(data.session.user);
+  } else if (passwordRecoveryMode) {
+    passwordRecoveryMode = false;
+    showAuthStatus("Este link de recuperação expirou. Solicite outro em “Esqueci minha senha”.", "error");
+  }
 }
 
 updateCategories();

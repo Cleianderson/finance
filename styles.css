@@ -18,11 +18,15 @@ button { cursor: pointer; }
 .app-shell { min-height: 100vh; }
 .app-shell[hidden] { display: none; }
 .auth-screen { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
-.auth-card { width: min(390px, 100%); border: 1px solid #eceff4; border-radius: 14px; padding: 30px; background: #fff; box-shadow: 0 14px 40px #3038540c; }
+.auth-panel { width: min(390px, 100%); }
+.auth-card { width: 100%; margin: 0; border: 1px solid #eceff4; border-radius: 14px; padding: 30px; background: #fff; box-shadow: 0 14px 40px #3038540c; }
 .auth-card .eyebrow { margin-bottom: 10px; }
 .auth-card h1 { font-size: 23px; }
 .auth-copy { margin: 0 0 22px; color: #9298a7; font-size: 12px; line-height: 1.6; }
 .auth-submit { width: 100%; }
+.forgot-password { display: block; margin: 13px auto 0; border: 0; padding: 3px; color: #7658e8; background: transparent; font-size: 11px; font-weight: 600; }
+.forgot-password:hover { color: #5e42cf; }
+.forgot-password:disabled { cursor: not-allowed; opacity: .55; }
 .auth-status { min-height: 17px; margin: 13px 0 0; color: #777e8f; font-size: 11px; line-height: 1.5; }
 .auth-status.error { color: #c24f5d; }
 .auth-status.success { color: #258d6b; }

@@ -10,14 +10,26 @@
   </head>
   <body>
     <main class="auth-screen" id="auth-screen">
-      <form class="auth-card" id="auth-form">
-        <p class="eyebrow">ACESSO PRIVADO</p>
-        <h1>Suas finanças, só para você.</h1>
-        <p class="auth-copy">Informe seu e-mail cadastrado para receber um link seguro de acesso.</p>
-        <label class="field-label">E-mail<input id="auth-email" type="email" autocomplete="email" placeholder="voce@exemplo.com" required /></label>
-        <button class="button button-primary auth-submit" type="submit">Enviar link de acesso</button>
+      <div class="auth-panel">
+        <form class="auth-card" id="auth-form">
+          <p class="eyebrow">ACESSO PRIVADO</p>
+          <h1>Suas finanças, só para você.</h1>
+          <p class="auth-copy">Entre com o e-mail e a senha da sua conta.</p>
+          <label class="field-label">E-mail<input id="auth-email" type="email" autocomplete="email" placeholder="voce@exemplo.com" required /></label>
+          <label class="field-label">Senha<input id="auth-password" type="password" autocomplete="current-password" required /></label>
+          <button class="button button-primary auth-submit" type="submit">Entrar</button>
+          <button class="forgot-password" id="forgot-password" type="button">Esqueci minha senha</button>
+        </form>
+        <form class="auth-card password-update-card hidden" id="password-update-form">
+          <p class="eyebrow">RECUPERAÇÃO DE ACESSO</p>
+          <h1>Crie uma nova senha.</h1>
+          <p class="auth-copy">Use pelo menos 8 caracteres. Você poderá entrar com ela nas próximas vezes.</p>
+          <label class="field-label">Nova senha<input id="new-password" type="password" autocomplete="new-password" minlength="8" required /></label>
+          <label class="field-label">Confirme a senha<input id="confirm-password" type="password" autocomplete="new-password" minlength="8" required /></label>
+          <button class="button button-primary auth-submit" type="submit">Salvar senha</button>
+        </form>
         <p class="auth-status" id="auth-status" role="status" aria-live="polite"></p>
-      </form>
+      </div>
     </main>
     <div class="app-shell" id="app-shell" hidden>
       <aside class="sidebar">
