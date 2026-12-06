@@ -92,17 +92,24 @@
             </article>
           </div>
 
-          <div class="content-grid">
-            <section class="panel activity-panel">
-              <div class="panel-heading"><div><h2>Últimas movimentações</h2><p>Acompanhe o que aconteceu com seu dinheiro.</p></div><button class="text-button" data-navigate="transactions">Ver todas <span>→</span></button></div>
-              <div class="transaction-list" id="recent-transactions"></div>
-              <div class="empty-state hidden" id="recent-empty"><span>◌</span><strong>Nenhuma movimentação por aqui</strong><p>Adicione seu primeiro lançamento para começar.</p><button class="button button-secondary" data-open-transaction>Adicionar lançamento</button></div>
+          <div class="ledger-grid">
+            <section class="panel ledger-panel">
+              <div class="panel-heading"><div><h2>Despesas</h2><p>Gastos fora do cartão de crédito.</p></div></div>
+              <div class="ledger-total" id="monthly-expenses-total">R$ 0,00</div>
+              <div class="ledger-list" id="monthly-expenses"></div>
+              <div class="ledger-empty hidden" id="monthly-expenses-empty">Nenhuma despesa neste mês.</div>
             </section>
-            <section class="panel spending-panel">
-              <div class="panel-heading"><div><h2>Gastos por categoria</h2><p>Onde seu dinheiro está indo.</p></div><span class="panel-menu">···</span></div>
-              <div class="spending-total"><strong id="category-spend-total">R$ 0,00</strong><span>total no mês</span></div>
-              <div class="category-bars" id="category-bars"></div>
-              <button class="category-link" data-navigate="planning">Ver planejamento <span>→</span></button>
+            <section class="panel ledger-panel">
+              <div class="panel-heading"><div><h2>Cartão de crédito</h2><p>Compras lançadas no cartão.</p></div></div>
+              <div class="ledger-total" id="monthly-card-total">R$ 0,00</div>
+              <div class="ledger-list" id="monthly-card"></div>
+              <div class="ledger-empty hidden" id="monthly-card-empty">Nenhuma compra no cartão neste mês.</div>
+            </section>
+            <section class="panel ledger-panel">
+              <div class="panel-heading"><div><h2>Receitas</h2><p>Entradas de dinheiro no mês.</p></div></div>
+              <div class="ledger-total income-total" id="monthly-income-total">R$ 0,00</div>
+              <div class="ledger-list" id="monthly-income"></div>
+              <div class="ledger-empty hidden" id="monthly-income-empty">Nenhuma receita neste mês.</div>
             </section>
           </div>
         </section>

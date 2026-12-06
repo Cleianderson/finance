@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 
 const LEGACY_STORAGE_KEY = "nexo-finance-data-v1";
+const creditCardCategory = "Cartão de crédito";
 const categoryIcons = {
   Moradia: "⌂",
   Alimentação: "◒",
@@ -92,29 +93,35 @@ function renderOverview() {
   byId("budget-progress").style.width = `${Math.min(usage, 100)}%`;
   byId("budget-spent").textContent = money.format(expenses);
 
-  const recent = transactions.slice(0, 5);
-  byId("recent-transactions").innerHTML = recent.map((transaction) => `
-    <div class="transaction-row">
-      <div class="transaction-icon ${transaction.type}">${categoryIcon(escapeHTML(transaction.category))}</div>
-      <div class="transaction-info"><strong>${escapeHTML(transaction.description)}</strong><span>${escapeHTML(transaction.category)} · ${dateLabel(transaction.date)}</span></div>
-      <div class="transaction-amount ${transaction.type}">${transaction.type === "income" ? "+" : "−"} ${money.format(transaction.amount)}</div>
-    </div>`).join("");
-  byId("recent-transactions").classList.toggle("hidden", recent.length === 0);
-  byId("recent-empty").classList.toggle("hidden", recent.length !== 0);
+  renderLedgerGroup(
+    transactions.filter((transaction) => transaction.type === "expense" && transaction.category !== creditCardCategory),
+    "monthly-expenses",
+    "monthly-expenses-total",
+    "monthly-expenses-empty",
+  );
+  renderLedgerGroup(
+    transactions.filter((transaction) => transaction.type === "expense" && transaction.category === creditCardCategory),
+    "monthly-card",
+    "monthly-card-total",
+    "monthly-card-empty",
+  );
+  renderLedgerGroup(
+    transactions.filter((transaction) => transaction.type === "income"),
+    "monthly-income",
+    "monthly-income-total",
+    "monthly-income-empty",
+  );
+}
 
-  const categoryTotals = transactions.filter((item) => item.type === "expense").reduce((totals, transaction) => {
-    totals[transaction.category] = (totals[transaction.category] || 0) + Number(transaction.amount);
-    return totals;
-  }, {});
-  const categories = Object.entries(categoryTotals).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  byId("category-spend-total").textContent = money.format(expenses);
-  byId("category-bars").innerHTML = categories.length
-    ? categories.map(([category, amount]) => `
-      <div class="category-item">
-        <div class="category-bar-heading"><span>${escapeHTML(category)}</span><strong>${money.format(amount)}</strong></div>
-        <div class="category-track"><span style="width:${expenses ? Math.max(2, (amount / expenses) * 100) : 0}%"></span></div>
-      </div>`).join("")
-    : '<div class="empty-category">Sem despesas registradas neste mês.</div>';
+function renderLedgerGroup(transactions, listId, totalId, emptyId) {
+  const total = transactions.reduce((amount, transaction) => amount + Number(transaction.amount), 0);
+  byId(totalId).textContent = money.format(total);
+  byId(listId).innerHTML = transactions.map((transaction) => `
+    <div class="ledger-row">
+      <div class="ledger-description"><strong>${escapeHTML(transaction.description)}</strong><span>${escapeHTML(transaction.category)} · ${dateLabel(transaction.date)}</span></div>
+      <strong class="ledger-amount">${money.format(transaction.amount)}</strong>
+    </div>`).join("");
+  byId(emptyId).classList.toggle("hidden", transactions.length !== 0);
 }
 
 function renderTransactions() {
@@ -190,7 +197,7 @@ function updateCategories() {
   const incomeCategories = ["Salário", "Freelance", "Outros"];
   const categories = transactionType === "income"
     ? incomeCategories
-    : [...new Set([...Object.keys(state.budgets), "Outros"])].sort((a, b) => a.localeCompare(b, "pt-BR"));
+    : [...new Set([...Object.keys(state.budgets), creditCardCategory, "Outros"])].sort((a, b) => a.localeCompare(b, "pt-BR"));
   select.innerHTML = categories.map((category) => `<option value="${escapeHTML(category)}">${escapeHTML(category)}</option>`).join("");
 }
 
