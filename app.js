@@ -37,6 +37,7 @@ let supabase;
 let currentUser;
 let selectedMonth = monthKey(today);
 let transactionType = "expense";
+let editingTransactionId = null;
 let passwordRecoveryMode = false;
 let state = { transactions: [], budgets: { ...defaultBudgets } };
 let monthLoadId = 0;
@@ -131,7 +132,7 @@ function renderTransactions() {
   byId("transaction-count").textContent = `${transactions.length} ${transactions.length === 1 ? "lançamento" : "lançamentos"}`;
   byId("transaction-table").innerHTML = transactions.map((transaction) => `
     <tr>
-      <td><div class="table-description"><span class="transaction-icon ${transaction.type}">${categoryIcon(escapeHTML(transaction.category))}</span>${escapeHTML(transaction.description)}</div></td>
+      <td><button class="edit-transaction" type="button" data-edit="${escapeHTML(transaction.id)}" aria-label="Editar ${escapeHTML(transaction.description)}"><span class="transaction-icon ${transaction.type}">${categoryIcon(escapeHTML(transaction.category))}</span><span>${escapeHTML(transaction.description)}</span></button></td>
       <td><span class="table-category">${escapeHTML(transaction.category)}</span></td>
       <td>${dateLabel(transaction.date)}</td>
       <td><button class="status-button ${transaction.is_completed ? "completed" : "pending"}" type="button" data-toggle-status="${escapeHTML(transaction.id)}" aria-pressed="${transaction.is_completed}" aria-label="Marcar ${escapeHTML(transaction.description)} como ${transaction.is_completed ? "pendente" : "realizada"}">${transaction.is_completed ? "Realizada" : "Pendente"}</button></td>
@@ -193,12 +194,12 @@ function showView(viewName) {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-function updateCategories() {
+function updateCategories(extraCategory) {
   const select = byId("transaction-category");
   const incomeCategories = ["Salário", "Freelance", "Outros"];
   const categories = transactionType === "income"
-    ? incomeCategories
-    : [...new Set([...Object.keys(state.budgets), creditCardCategory, "Outros"])].sort((a, b) => a.localeCompare(b, "pt-BR"));
+    ? [...new Set([...incomeCategories, ...(extraCategory ? [extraCategory] : [])])]
+    : [...new Set([...Object.keys(state.budgets), creditCardCategory, "Outros", ...(extraCategory ? [extraCategory] : [])])].sort((a, b) => a.localeCompare(b, "pt-BR"));
   select.innerHTML = categories.map((category) => `<option value="${escapeHTML(category)}">${escapeHTML(category)}</option>`).join("");
 }
 
@@ -289,14 +290,22 @@ function showPasswordRecoveryForm() {
   showAuthStatus("Defina uma senha nova para continuar.");
 }
 
-function openTransactionModal() {
+function openTransactionModal(transaction = null) {
   const form = byId("transaction-form");
   form.reset();
-  form.elements.date.value = todayString();
-  transactionType = "expense";
+  editingTransactionId = transaction?.id || null;
+  transactionType = transaction?.type || "expense";
   form.elements.type.value = transactionType;
+  form.elements.description.value = transaction?.description || "";
+  form.elements.amount.value = transaction?.amount ?? "";
+  form.elements.date.value = transaction?.date || todayString();
+  form.elements.is_completed.checked = transaction?.is_completed ?? true;
   document.querySelectorAll(".type-option").forEach((button) => button.classList.toggle("active", button.dataset.type === transactionType));
-  updateCategories();
+  updateCategories(transaction?.category);
+  if (transaction) form.elements.category.value = transaction.category;
+  byId("transaction-modal-eyebrow").textContent = transaction ? "EDITE OS DADOS DA MOVIMENTAÇÃO" : "REGISTRE UMA MOVIMENTAÇÃO";
+  byId("transaction-modal-title").textContent = transaction ? "Editar lançamento" : "Novo lançamento";
+  byId("transaction-submit").textContent = transaction ? "Salvar alterações" : "Salvar lançamento";
   byId("transaction-modal").showModal();
   form.elements.description.focus();
 }
@@ -388,8 +397,9 @@ async function saveBudget(category, amount) {
 
 document.querySelectorAll("[data-view]").forEach((button) => button.addEventListener("click", () => showView(button.dataset.view)));
 document.querySelectorAll("[data-navigate]").forEach((button) => button.addEventListener("click", () => showView(button.dataset.navigate)));
-document.querySelectorAll("[data-open-transaction]").forEach((button) => button.addEventListener("click", openTransactionModal));
+document.querySelectorAll("[data-open-transaction]").forEach((button) => button.addEventListener("click", () => openTransactionModal()));
 document.querySelectorAll("[data-close-modal]").forEach((button) => button.addEventListener("click", () => byId("transaction-modal").close()));
+byId("transaction-modal").addEventListener("close", () => { editingTransactionId = null; });
 document.querySelectorAll(".type-option").forEach((button) => button.addEventListener("click", () => {
   transactionType = button.dataset.type;
   byId("transaction-form").elements.type.value = transactionType;
@@ -415,6 +425,7 @@ byId("transaction-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.currentTarget;
   const formData = new FormData(form);
+  const transactionId = editingTransactionId;
   const amount = Number(formData.get("amount"));
   if (!Number.isFinite(amount) || amount <= 0) {
     window.alert("Informe um valor maior que zero.");
@@ -423,15 +434,17 @@ byId("transaction-form").addEventListener("submit", async (event) => {
   const saveButton = form.querySelector('button[type="submit"]');
   saveButton.disabled = true;
   try {
-    const { error } = await supabase.from("transactions").insert({
-      user_id: currentUser.id,
+    const transaction = {
       description: String(formData.get("description")).trim(),
       category: String(formData.get("category")),
       amount,
       type: String(formData.get("type")),
       is_completed: formData.get("is_completed") === "on",
       transaction_date: String(formData.get("date")),
-    });
+    };
+    const { error } = transactionId
+      ? await supabase.from("transactions").update(transaction).eq("id", transactionId)
+      : await supabase.from("transactions").insert({ user_id: currentUser.id, ...transaction });
     if (error) throw error;
     const dateMonth = String(formData.get("date")).slice(0, 7);
     if (dateMonth !== selectedMonth) selectedMonth = dateMonth;
@@ -446,6 +459,12 @@ byId("transaction-form").addEventListener("submit", async (event) => {
 });
 
 byId("transaction-table").addEventListener("click", async (event) => {
+  const editButton = event.target.closest("[data-edit]");
+  if (editButton) {
+    const transaction = state.transactions.find((item) => item.id === editButton.dataset.edit);
+    if (transaction) openTransactionModal(transaction);
+    return;
+  }
   const statusButton = event.target.closest("[data-toggle-status]");
   if (statusButton) {
     const transaction = state.transactions.find((item) => item.id === statusButton.dataset.toggleStatus);

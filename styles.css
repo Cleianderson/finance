@@ -140,8 +140,10 @@ thead { background: #fafbfc; }
 th { padding: 12px 15px; color: #a2a7b2; font-size: 9px; font-weight: 700; letter-spacing: .65px; white-space: nowrap; }
 th:first-child, td:first-child { padding-left: 20px; }
 td { padding: 13px 15px; border-top: 1px solid #f0f1f5; color: #686e7e; font-size: 10px; white-space: nowrap; }
-.table-description { display: flex; align-items: center; gap: 9px; color: #43495a; font-weight: 700; }
-.table-description .transaction-icon { width: 29px; height: 29px; border-radius: 8px; font-size: 13px; }
+.edit-transaction { display: flex; align-items: center; gap: 9px; border: 0; padding: 0; color: #43495a; background: transparent; font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+.edit-transaction:hover { color: #7154de; }
+.edit-transaction:hover > span:last-child { text-decoration: underline; }
+.edit-transaction .transaction-icon { width: 29px; height: 29px; border-radius: 8px; font-size: 13px; }
 .table-category { display: inline-block; border-radius: 20px; padding: 5px 9px; color: #77718d; background: #f4f1ff; font-size: 9px; }
 .status-button { min-height: 27px; border: 1px solid transparent; border-radius: 20px; padding: 0 9px; font-size: 9px; font-weight: 700; white-space: nowrap; }
 .status-button.completed { border-color: #d7f0e5; color: #258d6b; background: #eaf8f1; }
