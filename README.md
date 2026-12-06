@@ -1,6 +1,6 @@
 # Finanças pessoais
 
-Aplicação web responsiva com lançamentos e orçamento mensal. O resumo mensal separa despesas, compras no cartão de crédito e receitas. Os lançamentos podem ser marcados como realizados ou pendentes; ambos entram nos totais. O navegador usa Supabase Auth e a Data API diretamente; o banco aplica RLS para que cada usuário só acesse os próprios registros.
+Aplicação web responsiva com navegação em abas, gráficos e resumos mensais, lançamentos e orçamento. O resumo mensal separa despesas, compras no cartão de crédito e receitas. Os lançamentos podem ser marcados como realizados ou pendentes; ambos entram nos totais. O navegador usa Supabase Auth e a Data API diretamente; o banco aplica RLS para que cada usuário só acesse os próprios registros.
 
 ## Requisitos
 

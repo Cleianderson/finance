@@ -125,6 +125,60 @@ function renderLedgerGroup(transactions, listId, totalId, emptyId) {
   byId(emptyId).classList.toggle("hidden", transactions.length !== 0);
 }
 
+function renderBarChart(targetId, items, formatValue, emptyMessage) {
+  const chart = byId(targetId);
+  if (!items.length) {
+    chart.innerHTML = `<div class="chart-empty">${escapeHTML(emptyMessage)}</div>`;
+    return;
+  }
+  const maximum = Math.max(...items.map((item) => item.value), 1);
+  chart.innerHTML = items.map((item) => `
+    <div class="report-bar-row">
+      <div class="report-bar-heading"><span>${escapeHTML(item.label)}</span><strong>${formatValue(item.value)}</strong></div>
+      <div class="report-bar-track"><span class="report-bar-fill ${escapeHTML(item.kind || "")}" style="width:${(item.value / maximum) * 100}%"></span></div>
+    </div>`).join("");
+}
+
+function renderReports() {
+  const transactions = monthTransactions();
+  const income = sum(transactions, "income");
+  const expenses = sum(transactions, "expense");
+  const balance = income - expenses;
+  const pending = transactions.filter((transaction) => !transaction.is_completed);
+  const pendingAmount = pending.reduce((total, transaction) => total + Number(transaction.amount), 0);
+  const pendingCount = pending.length;
+
+  byId("report-income").textContent = money.format(income);
+  byId("report-expenses").textContent = money.format(expenses);
+  byId("report-balance").textContent = money.format(balance);
+  byId("report-balance").classList.toggle("negative", balance < 0);
+  byId("report-pending").textContent = money.format(pendingAmount);
+  byId("report-pending-count").textContent = `${pendingCount} ${pendingCount === 1 ? "movimentação pendente" : "movimentações pendentes"}`;
+
+  renderBarChart("report-flow-chart", transactions.length
+    ? [{ label: "Receitas", value: income, kind: "income" }, { label: "Despesas", value: expenses, kind: "expense" }]
+    : [], money.format, "Sem movimentações neste mês.");
+
+  const expensesByCategory = transactions
+    .filter((transaction) => transaction.type === "expense")
+    .reduce((totals, transaction) => {
+      totals[transaction.category] = (totals[transaction.category] || 0) + Number(transaction.amount);
+      return totals;
+    }, {});
+  const categoryItems = Object.entries(expensesByCategory)
+    .sort((a, b) => b[1] - a[1])
+    .map(([label, value]) => ({ label, value }));
+  renderBarChart("report-category-chart", categoryItems, money.format, "Sem despesas neste mês.");
+
+  const completedCount = transactions.filter((transaction) => transaction.is_completed).length;
+  renderBarChart("report-status-chart", transactions.length
+    ? [
+      { label: "Realizadas", value: completedCount, kind: "completed" },
+      { label: "Pendentes", value: pendingCount, kind: "pending" },
+    ]
+    : [], (value) => `${value} ${value === 1 ? "movimentação" : "movimentações"}`, "Sem movimentações neste mês.");
+}
+
 function renderTransactions() {
   const query = byId("transaction-search").value.trim().toLocaleLowerCase("pt-BR");
   const transactions = monthTransactions().filter((transaction) =>
@@ -182,6 +236,7 @@ function renderAll() {
     picker.setAttribute("title", `Exibindo ${monthFormat.format(new Date(`${selectedMonth}-15T12:00:00`))}`);
   });
   renderOverview();
+  renderReports();
   renderTransactions();
   renderPlanning();
 }
@@ -189,8 +244,6 @@ function renderAll() {
 function showView(viewName) {
   document.querySelectorAll(".view").forEach((view) => view.classList.toggle("active", view.id === `${viewName}-view`));
   document.querySelectorAll("[data-view]").forEach((button) => button.classList.toggle("active", button.dataset.view === viewName));
-  const titles = { overview: "Visão geral", transactions: "Lançamentos", planning: "Planejamento" };
-  byId("page-title").textContent = titles[viewName];
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 

@@ -32,17 +32,15 @@
       </div>
     </main>
     <div class="app-shell" id="app-shell" hidden>
-      <aside class="sidebar">
-        <nav class="main-nav" aria-label="Navegação principal">
-          <button class="nav-link active" data-view="overview"><span class="nav-icon">◫</span>Visão geral</button>
-          <button class="nav-link" data-view="transactions"><span class="nav-icon">⇄</span>Lançamentos</button>
-          <button class="nav-link" data-view="planning"><span class="nav-icon">▤</span>Planejamento</button>
-        </nav>
-      </aside>
-
       <main class="main-content">
         <header class="topbar">
-          <div class="breadcrumb"><strong id="page-title">Visão geral</strong></div>
+          <div class="topbar-brand"><span aria-hidden="true">◈</span>Finanças</div>
+          <nav class="main-nav" aria-label="Navegação principal">
+            <button class="nav-link active" data-view="overview"><span class="nav-icon" aria-hidden="true">◫</span>Visão geral</button>
+            <button class="nav-link" data-view="reports"><span class="nav-icon" aria-hidden="true">▥</span>Gráficos e resumos</button>
+            <button class="nav-link" data-view="transactions"><span class="nav-icon" aria-hidden="true">⇄</span>Lançamentos</button>
+            <button class="nav-link" data-view="planning"><span class="nav-icon" aria-hidden="true">▤</span>Planejamento</button>
+          </nav>
           <button class="sign-out-button" id="sign-out" type="button">Sair</button>
         </header>
 
@@ -114,6 +112,33 @@
           </div>
         </section>
 
+        <section class="view" id="reports-view">
+          <div class="page-heading">
+            <div><p class="eyebrow">SEU MÊS EM NÚMEROS</p><h1>Gráficos e resumos</h1><p class="subheading">Compare receitas, despesas e movimentações do período.</p></div>
+            <div class="heading-actions"><label class="month-picker"><span>◷</span><input type="month" id="month-picker-reports" aria-label="Selecionar mês para os gráficos" /></label></div>
+          </div>
+          <div class="report-summary-grid">
+            <article class="report-stat-card"><span>Receitas</span><strong id="report-income">R$ 0,00</strong><small>total do mês</small></article>
+            <article class="report-stat-card"><span>Despesas</span><strong id="report-expenses">R$ 0,00</strong><small>total do mês</small></article>
+            <article class="report-stat-card"><span>Saldo do mês</span><strong id="report-balance">R$ 0,00</strong><small>receitas menos despesas</small></article>
+            <article class="report-stat-card"><span>Valor pendente</span><strong id="report-pending">R$ 0,00</strong><small id="report-pending-count">0 movimentações pendentes</small></article>
+          </div>
+          <div class="report-grid">
+            <section class="panel report-panel">
+              <div class="panel-heading"><div><h2>Receitas x despesas</h2><p>Comparação dos valores lançados no mês.</p></div></div>
+              <div class="report-chart" id="report-flow-chart"></div>
+            </section>
+            <section class="panel report-panel">
+              <div class="panel-heading"><div><h2>Despesas por categoria</h2><p>Distribuição dos gastos registrados.</p></div></div>
+              <div class="report-chart" id="report-category-chart"></div>
+            </section>
+            <section class="panel report-panel">
+              <div class="panel-heading"><div><h2>Movimentações por status</h2><p>Quantidade realizada e pendente.</p></div></div>
+              <div class="report-chart" id="report-status-chart"></div>
+            </section>
+          </div>
+        </section>
+
         <section class="view" id="transactions-view">
           <div class="page-heading">
             <div><p class="eyebrow">SEU DINHEIRO, EM MOVIMENTO</p><h1>Lançamentos</h1><p class="subheading">Marque cada movimentação como realizada ou pendente; ambas entram nos totais.</p></div>
@@ -149,9 +174,6 @@
         </section>
         <footer class="footer"><span>Seus dados ficam armazenados em sua conta privada.</span></footer>
       </main>
-      <nav class="mobile-nav" aria-label="Navegação mobile">
-        <button class="active" data-view="overview"><span>◫</span>Início</button><button data-view="transactions"><span>⇄</span>Lançamentos</button><button data-view="planning"><span>▤</span>Planejamento</button>
-      </nav>
     </div>
 
     <dialog class="modal" id="transaction-modal">
