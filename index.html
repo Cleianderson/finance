@@ -116,13 +116,13 @@
 
         <section class="view" id="transactions-view">
           <div class="page-heading">
-            <div><p class="eyebrow">SEU DINHEIRO, EM MOVIMENTO</p><h1>Lançamentos</h1><p class="subheading">Receitas e despesas com todas as informações em um só lugar.</p></div>
+            <div><p class="eyebrow">SEU DINHEIRO, EM MOVIMENTO</p><h1>Lançamentos</h1><p class="subheading">Marque cada movimentação como realizada ou pendente; ambas entram nos totais.</p></div>
             <div class="heading-actions"><label class="month-picker"><span>◷</span><input type="month" id="month-picker-transactions" aria-label="Selecionar mês" /></label><button class="button button-primary" data-open-transaction><span class="plus">+</span> Novo lançamento</button></div>
           </div>
           <section class="panel transactions-panel">
             <div class="list-toolbar"><div><h2>Movimentações do mês</h2><span class="result-count" id="transaction-count">0 lançamentos</span></div><label class="search-box"><span>⌕</span><input type="search" id="transaction-search" placeholder="Buscar lançamento..." /></label></div>
             <div class="table-wrap">
-              <table><thead><tr><th>DESCRIÇÃO</th><th>CATEGORIA</th><th>DATA</th><th>VALOR</th><th></th></tr></thead><tbody id="transaction-table"></tbody></table>
+              <table><thead><tr><th>DESCRIÇÃO</th><th>CATEGORIA</th><th>DATA</th><th>STATUS</th><th>VALOR</th><th></th></tr></thead><tbody id="transaction-table"></tbody></table>
             </div>
             <div class="empty-state hidden" id="transactions-empty"><span>◌</span><strong>Nenhum lançamento encontrado</strong><p>Experimente mudar a busca ou adicione uma movimentação.</p></div>
           </section>
@@ -162,6 +162,7 @@
         <label class="field-label">Descrição<input name="description" type="text" placeholder="Ex.: Mercado da semana" maxlength="70" required /></label>
         <div class="field-row"><label class="field-label">Valor (R$)<input name="amount" type="number" min="0.01" step="0.01" placeholder="0,00" required /></label><label class="field-label">Data<input name="date" type="date" required /></label></div>
         <label class="field-label">Categoria<select name="category" id="transaction-category" required></select></label>
+        <label class="completion-field"><input name="is_completed" type="checkbox" checked /><span>Movimentação já realizada</span></label>
         <div class="modal-actions"><button type="button" class="button button-secondary" data-close-modal>Cancelar</button><button type="submit" class="button button-primary">Salvar lançamento</button></div>
       </form>
     </dialog>

@@ -118,7 +118,7 @@ function renderLedgerGroup(transactions, listId, totalId, emptyId) {
   byId(totalId).textContent = money.format(total);
   byId(listId).innerHTML = transactions.map((transaction) => `
     <div class="ledger-row">
-      <div class="ledger-description"><strong>${escapeHTML(transaction.description)}</strong><span>${escapeHTML(transaction.category)} · ${dateLabel(transaction.date)}</span></div>
+      <div class="ledger-description"><strong>${escapeHTML(transaction.description)}</strong><span>${escapeHTML(transaction.category)} · ${dateLabel(transaction.date)} · ${transaction.is_completed ? "Realizada" : "Pendente"}</span></div>
       <strong class="ledger-amount">${money.format(transaction.amount)}</strong>
     </div>`).join("");
   byId(emptyId).classList.toggle("hidden", transactions.length !== 0);
@@ -127,13 +127,14 @@ function renderLedgerGroup(transactions, listId, totalId, emptyId) {
 function renderTransactions() {
   const query = byId("transaction-search").value.trim().toLocaleLowerCase("pt-BR");
   const transactions = monthTransactions().filter((transaction) =>
-    `${transaction.description} ${transaction.category}`.toLocaleLowerCase("pt-BR").includes(query));
+    `${transaction.description} ${transaction.category} ${transaction.is_completed ? "realizada" : "pendente"}`.toLocaleLowerCase("pt-BR").includes(query));
   byId("transaction-count").textContent = `${transactions.length} ${transactions.length === 1 ? "lançamento" : "lançamentos"}`;
   byId("transaction-table").innerHTML = transactions.map((transaction) => `
     <tr>
       <td><div class="table-description"><span class="transaction-icon ${transaction.type}">${categoryIcon(escapeHTML(transaction.category))}</span>${escapeHTML(transaction.description)}</div></td>
       <td><span class="table-category">${escapeHTML(transaction.category)}</span></td>
       <td>${dateLabel(transaction.date)}</td>
+      <td><button class="status-button ${transaction.is_completed ? "completed" : "pending"}" type="button" data-toggle-status="${escapeHTML(transaction.id)}" aria-pressed="${transaction.is_completed}" aria-label="Marcar ${escapeHTML(transaction.description)} como ${transaction.is_completed ? "pendente" : "realizada"}">${transaction.is_completed ? "Realizada" : "Pendente"}</button></td>
       <td class="table-value ${transaction.type}">${transaction.type === "income" ? "+" : "−"} ${money.format(transaction.amount)}</td>
       <td><button class="delete-button" data-delete="${escapeHTML(transaction.id)}" aria-label="Excluir ${escapeHTML(transaction.description)}">×</button></td>
     </tr>`).join("");
@@ -222,7 +223,7 @@ async function loadMonthData() {
   try {
     const [transactionsResult, budgetsResult] = await Promise.all([
       supabase.from("transactions")
-        .select("id,description,category,amount,type,transaction_date")
+        .select("id,description,category,amount,type,is_completed,transaction_date")
         .gte("transaction_date", start)
         .lt("transaction_date", end)
         .order("transaction_date", { ascending: false }),
@@ -237,6 +238,7 @@ async function loadMonthData() {
       category: transaction.category,
       amount: Number(transaction.amount),
       type: transaction.type,
+      is_completed: transaction.is_completed,
       date: transaction.transaction_date,
     }));
     state.budgets = {
@@ -427,6 +429,7 @@ byId("transaction-form").addEventListener("submit", async (event) => {
       category: String(formData.get("category")),
       amount,
       type: String(formData.get("type")),
+      is_completed: formData.get("is_completed") === "on",
       transaction_date: String(formData.get("date")),
     });
     if (error) throw error;
@@ -443,6 +446,28 @@ byId("transaction-form").addEventListener("submit", async (event) => {
 });
 
 byId("transaction-table").addEventListener("click", async (event) => {
+  const statusButton = event.target.closest("[data-toggle-status]");
+  if (statusButton) {
+    const transaction = state.transactions.find((item) => item.id === statusButton.dataset.toggleStatus);
+    if (!transaction) return;
+    const isCompleted = !transaction.is_completed;
+    statusButton.disabled = true;
+    try {
+      const { error } = await supabase.from("transactions")
+        .update({ is_completed: isCompleted })
+        .eq("id", transaction.id);
+      if (error) throw error;
+      transaction.is_completed = isCompleted;
+      renderAll();
+      hideAppNotice();
+    } catch (error) {
+      console.error("Não foi possível atualizar o status da movimentação.", error);
+      showAppNotice(`Não foi possível atualizar o status: ${error.message || "erro desconhecido"}.`, true);
+    } finally {
+      statusButton.disabled = false;
+    }
+    return;
+  }
   const deleteButton = event.target.closest("[data-delete]");
   if (!deleteButton) return;
   const transaction = state.transactions.find((item) => item.id === deleteButton.dataset.delete);

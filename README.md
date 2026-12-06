@@ -1,6 +1,6 @@
 # Finanças pessoais
 
-Aplicação web responsiva com lançamentos e orçamento mensal. O resumo mensal separa despesas, compras no cartão de crédito e receitas. O navegador usa Supabase Auth e a Data API diretamente; o banco aplica RLS para que cada usuário só acesse os próprios registros.
+Aplicação web responsiva com lançamentos e orçamento mensal. O resumo mensal separa despesas, compras no cartão de crédito e receitas. Os lançamentos podem ser marcados como realizados ou pendentes; ambos entram nos totais. O navegador usa Supabase Auth e a Data API diretamente; o banco aplica RLS para que cada usuário só acesse os próprios registros.
 
 ## Requisitos
 
@@ -11,7 +11,7 @@ Aplicação web responsiva com lançamentos e orçamento mensal. O resumo mensal
 ## Configurar o Supabase
 
 1. Crie um projeto no [Supabase Dashboard](https://supabase.com/dashboard). Guarde a **Project URL**.
-2. No **SQL Editor**, execute o conteúdo de [`supabase-schema.sql`](./supabase-schema.sql). O script cria as tabelas e políticas de Row Level Security (RLS).
+2. No **SQL Editor**, execute o conteúdo de [`supabase-schema.sql`](./supabase-schema.sql). O script cria as tabelas e políticas de Row Level Security (RLS), e adiciona o campo de status se as tabelas já existirem. Se já usa o app, execute o script novamente para aplicar a atualização; os lançamentos existentes ficam marcados como realizados.
 3. Mantenha o usuário existente em **Authentication → Users**. O app não cria contas nem usuários novos; o login normal é por e-mail e senha. Não exclua e recrie o usuário: os lançamentos pertencem ao ID dele.
 4. Em **Authentication → URL Configuration**, mantenha a URL de produção como **Site URL**. Em **Redirect URLs**, permita `http://localhost:5173` para desenvolvimento local. Depois do deploy, adicione também a URL exata de produção, por exemplo `https://seu-projeto.vercel.app`. Só permita URLs de preview da Vercel se realmente for usá-las.
 5. Se a conta foi criada originalmente com link mágico e ainda não tem senha, use **Esqueci minha senha** na tela de login uma vez para defini-la. A redefinição é feita pelo e-mail de recuperação e retorna ao domínio permitido.

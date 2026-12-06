@@ -9,6 +9,9 @@ create table if not exists public.transactions (
   created_at timestamptz not null default now()
 );
 
+alter table public.transactions
+  add column if not exists is_completed boolean not null default true;
+
 create index if not exists transactions_user_date_idx
   on public.transactions (user_id, transaction_date desc);
 

@@ -143,6 +143,10 @@ td { padding: 13px 15px; border-top: 1px solid #f0f1f5; color: #686e7e; font-siz
 .table-description { display: flex; align-items: center; gap: 9px; color: #43495a; font-weight: 700; }
 .table-description .transaction-icon { width: 29px; height: 29px; border-radius: 8px; font-size: 13px; }
 .table-category { display: inline-block; border-radius: 20px; padding: 5px 9px; color: #77718d; background: #f4f1ff; font-size: 9px; }
+.status-button { min-height: 27px; border: 1px solid transparent; border-radius: 20px; padding: 0 9px; font-size: 9px; font-weight: 700; white-space: nowrap; }
+.status-button.completed { border-color: #d7f0e5; color: #258d6b; background: #eaf8f1; }
+.status-button.pending { border-color: #f3e5c7; color: #96722b; background: #fff8e8; }
+.status-button:disabled { cursor: wait; opacity: .6; }
 .table-value { font-weight: 700; }
 .table-value.expense { color: #df7881; }
 .table-value.income { color: #29a77c; }
@@ -195,6 +199,8 @@ td { padding: 13px 15px; border-top: 1px solid #f0f1f5; color: #686e7e; font-siz
 .field-label input, .field-label select { width: 100%; height: 40px; margin-top: 7px; border: 1px solid #e7e9ef; border-radius: 7px; padding: 0 11px; outline: 0; color: #3e4455; background: #fff; font-size: 11px; }
 .field-label input:focus, .field-label select:focus { border-color: #947ced; box-shadow: 0 0 0 3px #8b70ed20; }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.completion-field { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; color: #606779; font-size: 10px; font-weight: 600; }
+.completion-field input { width: 15px; height: 15px; margin: 0; accent-color: #7658e8; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 .mobile-nav { display: none; }
 
