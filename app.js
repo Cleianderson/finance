@@ -83,11 +83,22 @@ function renderOverview() {
   const transactions = monthTransactions();
   const income = sum(transactions, "income");
   const expenses = sum(transactions, "expense");
+  const expensesWithoutCard = transactions
+    .filter((transaction) => transaction.type === "expense" && transaction.category !== creditCardCategory)
+    .reduce((total, transaction) => total + Number(transaction.amount), 0);
+  const cardExpenses = transactions
+    .filter((transaction) => transaction.type === "expense" && transaction.category === creditCardCategory)
+    .reduce((total, transaction) => total + Number(transaction.amount), 0);
   const budgetTotal = Object.values(state.budgets).reduce((total, value) => total + Number(value || 0), 0);
   const usage = budgetTotal ? Math.round((expenses / budgetTotal) * 100) : 0;
   byId("balance-total").textContent = money.format(income - expenses);
   byId("income-total").textContent = money.format(income);
   byId("expense-total").textContent = money.format(expenses);
+  byId("panel-balance-income").textContent = money.format(income);
+  byId("panel-balance-expenses").textContent = money.format(expensesWithoutCard);
+  byId("panel-balance-card").textContent = money.format(cardExpenses);
+  byId("panel-balance-total").textContent = money.format(income - expenses);
+  byId("panel-balance-total").classList.toggle("negative", income - expenses < 0);
   byId("savings-rate").textContent = `${income ? Math.max(0, Math.round(((income - expenses) / income) * 100)) : 0}%`;
   byId("budget-used").textContent = `${usage}%`;
   byId("budget-caption").textContent = budgetTotal ? `de ${money.format(budgetTotal)} planejados` : "do seu limite mensal";

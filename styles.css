@@ -95,6 +95,16 @@ h1 { margin-bottom: 7px; color: #252b3c; font: 700 26px "Manrope", sans-serif; l
 .budget-stat-foot { display: flex; justify-content: space-between; margin-top: 8px; color: #9b9fad; font-size: 9px; }
 .budget-stat-foot strong { color: #555b6d; font-size: 10px; }
 .ledger-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 17px; margin-top: 19px; }
+.ledger-balance-panel { grid-column: 1 / -1; min-height: auto; }
+.ledger-breakdown { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 17px; }
+.ledger-breakdown div { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 8px; background: #f7f8fb; }
+.ledger-breakdown span { color: #9399a7; font-size: 10px; }
+.ledger-breakdown strong { color: #555b6d; font-size: 12px; }
+.ledger-breakdown strong.positive { color: #29a77c; }
+.ledger-balance-total { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; padding-top: 12px; border-top: 1px solid #f1f2f6; }
+.ledger-balance-total span { color: #313749; font-size: 11px; font-weight: 700; }
+.ledger-balance-total strong { color: #29a77c; font: 700 20px "Manrope", sans-serif; }
+.ledger-balance-total strong.negative { color: #dc6b73; }
 .panel { padding: 19px 20px; }
 .panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .panel-heading h2, .list-toolbar h2 { margin: 0 0 5px; color: #313749; font: 700 14px "Manrope", sans-serif; letter-spacing: -.2px; }
