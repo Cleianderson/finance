@@ -79,6 +79,49 @@ function categoryIcon(category) {
   return categoryIcons[category] || "◈";
 }
 
+function installmentDate(dateString, monthOffset) {
+  const date = new Date(`${dateString}T12:00:00`);
+  const day = date.getDate();
+  date.setDate(1);
+  date.setMonth(date.getMonth() + monthOffset);
+  const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+  date.setDate(Math.min(day, lastDay));
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function getInstallmentAmounts(amount, count, mode) {
+  const cents = Math.round(amount * 100);
+  if (mode === "per_installment") return Array(count).fill(cents);
+  if (cents < count) return null;
+  const installmentCents = Math.floor(cents / count);
+  const remainder = cents % count;
+  return Array.from({ length: count }, (_, index) => installmentCents + (index < remainder ? 1 : 0));
+}
+
+function updateInstallmentFields() {
+  const form = byId("transaction-form");
+  const fields = byId("installment-fields");
+  const isInstallmentEligible = transactionType === "expense" && !editingTransactionId;
+  fields.classList.toggle("hidden", !isInstallmentEligible);
+  form.elements.installment_mode.disabled = !isInstallmentEligible;
+  form.elements.installment_count.disabled = !isInstallmentEligible;
+  byId("transaction-amount-label").textContent = form.elements.installment_mode.value === "per_installment"
+    ? "Valor de cada parcela (R$)"
+    : isInstallmentEligible ? "Valor total (R$)" : "Valor (R$)";
+
+  const amount = Number(form.elements.amount.value);
+  const count = Number(form.elements.installment_count.value);
+  const help = byId("installment-help");
+  if (!isInstallmentEligible || !Number.isFinite(amount) || amount <= 0 || !Number.isInteger(count) || count < 1) {
+    help.textContent = "O total será dividido entre as parcelas.";
+    return;
+  }
+  const total = form.elements.installment_mode.value === "per_installment" ? amount * count : amount;
+  help.textContent = form.elements.installment_mode.value === "per_installment"
+    ? `${count} ${count === 1 ? "parcela" : "parcelas"} de ${money.format(amount)} (total: ${money.format(total)}).`
+    : `${money.format(amount)} dividido em ${count} ${count === 1 ? "parcela" : "parcelas"}.`;
+}
+
 function renderOverview() {
   const transactions = monthTransactions();
   const income = sum(transactions, "income");
@@ -353,8 +396,11 @@ function openTransactionModal(transaction = null) {
   form.elements.amount.value = transaction?.amount ?? "";
   form.elements.date.value = transaction?.date || todayString();
   form.elements.is_completed.checked = transaction?.is_completed ?? true;
+  form.elements.installment_mode.value = "total";
+  form.elements.installment_count.value = 1;
   document.querySelectorAll(".type-option").forEach((button) => button.classList.toggle("active", button.dataset.type === transactionType));
   updateCategories(transaction?.category);
+  updateInstallmentFields();
   if (transaction) form.elements.category.value = transaction.category;
   byId("transaction-modal-eyebrow").textContent = transaction ? "EDITE OS DADOS DA MOVIMENTAÇÃO" : "REGISTRE UMA MOVIMENTAÇÃO";
   byId("transaction-modal-title").textContent = transaction ? "Editar lançamento" : "Novo lançamento";
@@ -458,7 +504,11 @@ document.querySelectorAll(".type-option").forEach((button) => button.addEventLis
   byId("transaction-form").elements.type.value = transactionType;
   document.querySelectorAll(".type-option").forEach((option) => option.classList.toggle("active", option === button));
   updateCategories();
+  updateInstallmentFields();
 }));
+byId("installment-mode").addEventListener("change", updateInstallmentFields);
+byId("transaction-form").elements.amount.addEventListener("input", updateInstallmentFields);
+byId("transaction-form").elements.installment_count.addEventListener("input", updateInstallmentFields);
 
 document.querySelectorAll('input[type="month"]').forEach((input) => input.addEventListener("change", () => {
   if (!input.value) return;
@@ -480,24 +530,45 @@ byId("transaction-form").addEventListener("submit", async (event) => {
   const formData = new FormData(form);
   const transactionId = editingTransactionId;
   const amount = Number(formData.get("amount"));
+  const installmentCount = transactionType === "expense" && !transactionId
+    ? Number(formData.get("installment_count"))
+    : 1;
+  const installmentMode = String(formData.get("installment_mode") || "total");
   if (!Number.isFinite(amount) || amount <= 0) {
     window.alert("Informe um valor maior que zero.");
+    return;
+  }
+  if (!Number.isInteger(installmentCount) || installmentCount < 1 || installmentCount > 120) {
+    window.alert("A quantidade de parcelas deve ser um número inteiro entre 1 e 120.");
+    return;
+  }
+  const amountsInCents = getInstallmentAmounts(amount, installmentCount, installmentMode);
+  if (!amountsInCents || amountsInCents.some((installmentAmount) => installmentAmount < 1)) {
+    window.alert("O valor total precisa ser suficiente para gerar parcelas de pelo menos R$ 0,01.");
     return;
   }
   const saveButton = form.querySelector('button[type="submit"]');
   saveButton.disabled = true;
   try {
-    const transaction = {
-      description: String(formData.get("description")).trim(),
+    const description = String(formData.get("description")).trim();
+    const baseTransaction = {
+      description,
       category: String(formData.get("category")),
-      amount,
       type: String(formData.get("type")),
       is_completed: formData.get("is_completed") === "on",
-      transaction_date: String(formData.get("date")),
     };
+    const transactionDate = String(formData.get("date"));
+    const transactions = amountsInCents.map((installmentAmount, index) => ({
+      ...baseTransaction,
+      description: installmentCount > 1
+        ? `${description.slice(0, 70 - ` (${index + 1}/${installmentCount})`.length)} (${index + 1}/${installmentCount})`
+        : description,
+      amount: installmentAmount / 100,
+      transaction_date: installmentDate(transactionDate, index),
+    }));
     const { error } = transactionId
-      ? await supabase.from("transactions").update(transaction).eq("id", transactionId)
-      : await supabase.from("transactions").insert({ user_id: currentUser.id, ...transaction });
+      ? await supabase.from("transactions").update({ ...transactions[0], description }).eq("id", transactionId)
+      : await supabase.from("transactions").insert(transactions.map((transaction) => ({ user_id: currentUser.id, ...transaction })));
     if (error) throw error;
     const dateMonth = String(formData.get("date")).slice(0, 7);
     if (dateMonth !== selectedMonth) selectedMonth = dateMonth;

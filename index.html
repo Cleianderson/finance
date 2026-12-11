@@ -182,7 +182,20 @@
         <div class="type-toggle"><button type="button" class="type-option active" data-type="expense">Despesa</button><button type="button" class="type-option" data-type="income">Receita</button></div>
         <input type="hidden" name="type" value="expense" />
         <label class="field-label">Descrição<input name="description" type="text" placeholder="Ex.: Mercado da semana" maxlength="70" required /></label>
-        <div class="field-row"><label class="field-label">Valor (R$)<input name="amount" type="number" min="0.01" step="0.01" placeholder="0,00" required /></label><label class="field-label">Data<input name="date" type="date" required /></label></div>
+        <div class="installment-fields" id="installment-fields">
+          <label class="field-label">Como informar o valor?
+            <select name="installment_mode" id="installment-mode">
+              <option value="total">Valor total dividido</option>
+              <option value="per_installment">Valor de cada parcela</option>
+            </select>
+          </label>
+          <label class="field-label">Quantidade de parcelas<input name="installment_count" type="number" min="1" max="120" step="1" value="1" required /></label>
+          <p class="installment-help" id="installment-help" aria-live="polite">O total será dividido entre as parcelas.</p>
+        </div>
+        <div class="field-row">
+          <label class="field-label"><span id="transaction-amount-label">Valor total (R$)</span><input name="amount" type="number" min="0.01" step="0.01" placeholder="0,00" required /></label>
+          <label class="field-label">Data<input name="date" type="date" required /></label>
+        </div>
         <label class="field-label">Categoria<select name="category" id="transaction-category" required></select></label>
         <label class="completion-field"><input name="is_completed" type="checkbox" checked /><span>Movimentação já realizada</span></label>
         <div class="modal-actions"><button type="button" class="button button-secondary" data-close-modal>Cancelar</button><button type="submit" class="button button-primary" id="transaction-submit">Salvar lançamento</button></div>

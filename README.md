@@ -2,6 +2,8 @@
 
 Aplicação web responsiva com navegação em abas, gráficos e resumos mensais, lançamentos e orçamento. O resumo mensal separa despesas, compras no cartão de crédito e receitas. Os lançamentos podem ser marcados como realizados ou pendentes; ambos entram nos totais. O navegador usa Supabase Auth e a Data API diretamente; o banco aplica RLS para que cada usuário só acesse os próprios registros.
 
+Ao cadastrar uma despesa, você pode informar o valor total e a quantidade de parcelas ou informar o valor de cada parcela. As parcelas são salvas como lançamentos nos meses correspondentes, inclusive quando atravessam o ano; ao dividir valores que não resultam em centavos exatos, a diferença de centavos é distribuída entre as primeiras parcelas. O limite é de 120 parcelas.
+
 ## Requisitos
 
 - Projeto Supabase.
