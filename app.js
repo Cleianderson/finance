@@ -284,6 +284,22 @@ function renderAll() {
   renderPlanning();
 }
 
+function selectMonth(month) {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || month === selectedMonth) return;
+  selectedMonth = month;
+  state.transactions = [];
+  state.budgets = { ...defaultBudgets };
+  renderAll();
+  showAppNotice("Carregando dados do mês…");
+  void loadMonthData();
+}
+
+function shiftSelectedMonth(offset) {
+  const [year, month] = selectedMonth.split("-").map(Number);
+  const date = new Date(year, month - 1 + offset, 1);
+  selectMonth(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`);
+}
+
 function showView(viewName) {
   document.querySelectorAll(".view").forEach((view) => view.classList.toggle("active", view.id === `${viewName}-view`));
   document.querySelectorAll("[data-view]").forEach((button) => button.classList.toggle("active", button.dataset.view === viewName));
@@ -509,15 +525,12 @@ document.querySelectorAll(".type-option").forEach((button) => button.addEventLis
 byId("installment-mode").addEventListener("change", updateInstallmentFields);
 byId("transaction-form").elements.amount.addEventListener("input", updateInstallmentFields);
 byId("transaction-form").elements.installment_count.addEventListener("input", updateInstallmentFields);
+document.querySelectorAll("[data-month-shift]").forEach((button) => button.addEventListener("click", () => {
+  shiftSelectedMonth(Number(button.dataset.monthShift));
+}));
 
 document.querySelectorAll('input[type="month"]').forEach((input) => input.addEventListener("change", () => {
-  if (!input.value) return;
-  selectedMonth = input.value;
-  state.transactions = [];
-  state.budgets = { ...defaultBudgets };
-  renderAll();
-  showAppNotice("Carregando dados do mês…");
-  void loadMonthData();
+  selectMonth(input.value);
 }));
 byId("transaction-search").addEventListener("input", renderTransactions);
 byId("auth-form").addEventListener("submit", signInWithPassword);

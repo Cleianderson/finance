@@ -55,6 +55,10 @@ h1 { margin-bottom: 7px; color: #252b3c; font: 700 26px "Manrope", sans-serif; l
 .wave { color: #f0ad57; font-size: 18px; }
 .subheading { margin: 0; color: #9298a7; font-size: 12px; }
 .heading-actions { display: flex; align-items: center; gap: 10px; }
+.month-control { display: flex; flex: 0 0 auto; align-items: center; gap: 5px; }
+.month-arrow { width: 30px; height: 34px; display: grid; flex: 0 0 auto; place-items: center; border: 1px solid #e7eaf0; border-radius: 8px; color: #70778a; background: #fff; font-size: 23px; line-height: 1; }
+.month-arrow:hover { border-color: #d7d0f7; color: #7658e8; background: #fbfaff; }
+.month-arrow:focus-visible { outline: 2px solid #947ced; outline-offset: 2px; }
 .month-picker { height: 39px; display: flex; align-items: center; gap: 8px; padding: 0 11px; border: 1px solid #e7eaf0; border-radius: 8px; background: #fff; color: #83899a; font-size: 13px; }
 .month-picker input { width: 116px; padding: 0; border: 0; outline: 0; color: #52596b; background: transparent; font-size: 11px; }
 .month-picker input::-webkit-calendar-picker-indicator { cursor: pointer; opacity: .55; }
@@ -253,7 +257,8 @@ td { padding: 13px 15px; border-top: 1px solid #f0f1f5; color: #686e7e; font-siz
   h1 { font-size: 23px; }
   .subheading { max-width: 350px; line-height: 1.5; }
   .heading-actions { width: 100%; }
-  .heading-actions .month-picker { flex: 1; }
+  .heading-actions .month-control { flex: 1; min-width: 0; }
+  .heading-actions .month-picker { min-width: 0; flex: 1; }
   .heading-actions .month-picker input { width: 100%; }
   .heading-actions > .button { flex: 1.15; padding: 0 7px; font-size: 10px; }
   .summary-grid { grid-template-columns: 1fr 1fr; gap: 10px; }

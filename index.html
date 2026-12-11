@@ -58,7 +58,7 @@
               <p class="subheading">Aqui está um resumo da sua vida financeira.</p>
             </div>
             <div class="heading-actions">
-              <label class="month-picker"><span>◷</span><input type="month" id="month-picker" aria-label="Selecionar mês" /></label>
+              <div class="month-control"><button class="month-arrow" type="button" data-month-shift="-1" aria-label="Mês anterior">‹</button><label class="month-picker"><span>◷</span><input type="month" id="month-picker" aria-label="Selecionar mês" /></label><button class="month-arrow" type="button" data-month-shift="1" aria-label="Próximo mês">›</button></div>
               <button class="button button-primary" data-open-transaction><span class="plus">+</span> Novo lançamento</button>
             </div>
           </div>
@@ -115,7 +115,7 @@
         <section class="view" id="reports-view">
           <div class="page-heading">
             <div><p class="eyebrow">SEU MÊS EM NÚMEROS</p><h1>Gráficos e resumos</h1><p class="subheading">Compare receitas, despesas e movimentações do período.</p></div>
-            <div class="heading-actions"><label class="month-picker"><span>◷</span><input type="month" id="month-picker-reports" aria-label="Selecionar mês para os gráficos" /></label></div>
+            <div class="heading-actions"><div class="month-control"><button class="month-arrow" type="button" data-month-shift="-1" aria-label="Mês anterior">‹</button><label class="month-picker"><span>◷</span><input type="month" id="month-picker-reports" aria-label="Selecionar mês para os gráficos" /></label><button class="month-arrow" type="button" data-month-shift="1" aria-label="Próximo mês">›</button></div></div>
           </div>
           <div class="report-summary-grid">
             <article class="report-stat-card"><span>Receitas</span><strong id="report-income">R$ 0,00</strong><small>total do mês</small></article>
@@ -142,7 +142,7 @@
         <section class="view" id="transactions-view">
           <div class="page-heading">
             <div><p class="eyebrow">SEU DINHEIRO, EM MOVIMENTO</p><h1>Lançamentos</h1><p class="subheading">Marque cada movimentação como realizada ou pendente; ambas entram nos totais.</p></div>
-            <div class="heading-actions"><label class="month-picker"><span>◷</span><input type="month" id="month-picker-transactions" aria-label="Selecionar mês" /></label><button class="button button-primary" data-open-transaction><span class="plus">+</span> Novo lançamento</button></div>
+            <div class="heading-actions"><div class="month-control"><button class="month-arrow" type="button" data-month-shift="-1" aria-label="Mês anterior">‹</button><label class="month-picker"><span>◷</span><input type="month" id="month-picker-transactions" aria-label="Selecionar mês" /></label><button class="month-arrow" type="button" data-month-shift="1" aria-label="Próximo mês">›</button></div><button class="button button-primary" data-open-transaction><span class="plus">+</span> Novo lançamento</button></div>
           </div>
           <section class="panel transactions-panel">
             <div class="list-toolbar"><div><h2>Movimentações do mês</h2><span class="result-count" id="transaction-count">0 lançamentos</span></div><label class="search-box"><span>⌕</span><input type="search" id="transaction-search" placeholder="Buscar lançamento..." /></label></div>
@@ -156,7 +156,7 @@
         <section class="view" id="planning-view">
           <div class="page-heading">
             <div><p class="eyebrow">UM PLANO QUE CABE NA SUA VIDA</p><h1>Planejamento mensal</h1><p class="subheading">Defina limites por categoria e acompanhe seus gastos com clareza.</p></div>
-            <div class="heading-actions"><label class="month-picker"><span>◷</span><input type="month" id="month-picker-planning" aria-label="Selecionar mês" /></label></div>
+            <div class="heading-actions"><div class="month-control"><button class="month-arrow" type="button" data-month-shift="-1" aria-label="Mês anterior">‹</button><label class="month-picker"><span>◷</span><input type="month" id="month-picker-planning" aria-label="Selecionar mês" /></label><button class="month-arrow" type="button" data-month-shift="1" aria-label="Próximo mês">›</button></div></div>
           </div>
           <div class="planning-grid">
             <section class="panel plan-panel">
