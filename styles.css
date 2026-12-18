@@ -159,6 +159,12 @@ h1 { margin-bottom: 7px; color: #252b3c; font: 700 26px "Manrope", sans-serif; l
 .search-box span { font-size: 17px; }
 .search-box input { width: 100%; border: 0; outline: 0; color: #4b5262; font-size: 10px; }
 .search-box input::placeholder { color: #abb0bb; }
+.transaction-filters { display: flex; align-items: end; justify-content: space-between; gap: 12px; padding: 0 20px 14px; }
+.filter-group { display: flex; flex-wrap: wrap; gap: 6px; }
+.filter-chip { min-height: 30px; border: 1px solid #e7e9ef; border-radius: 20px; padding: 0 10px; color: #777d8d; background: #fff; font-size: 10px; font-weight: 700; }
+.filter-chip.active { border-color: #7658e8; color: #fff; background: #7658e8; }
+.filter-select { display: grid; gap: 5px; color: #606779; font-size: 10px; font-weight: 700; }
+.filter-select select { height: 32px; min-width: 170px; border: 1px solid #e7e9ef; border-radius: 7px; padding: 0 9px; color: #565c6d; background: #fff; font-size: 10px; }
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; text-align: left; }
 thead { background: #fafbfc; }
@@ -228,6 +234,7 @@ td { padding: 13px 15px; border-top: 1px solid #f0f1f5; color: #686e7e; font-siz
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .installment-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .installment-help { grid-column: 1 / -1; margin: -5px 0 0; color: #858b9b; font-size: 10px; line-height: 1.5; }
+.recurrence-fields { display: grid; gap: 10px; margin: 2px 0 14px; }
 .completion-field { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; color: #606779; font-size: 10px; font-weight: 600; }
 .completion-field input { width: 15px; height: 15px; margin: 0; accent-color: #7658e8; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
@@ -329,6 +336,8 @@ td { padding: 13px 15px; border-top: 1px solid #f0f1f5; color: #686e7e; font-siz
   .footer { flex-direction: column; gap: 5px; padding-top: 18px; font-size: 8px; }
   .notice-import { align-items: flex-start; flex-direction: column; }
   .list-toolbar { align-items: flex-start; flex-direction: column; padding: 15px; }
+  .transaction-filters { align-items: stretch; flex-direction: column; padding: 0 15px 13px; }
+  .filter-select select { width: 100%; }
   .search-box { width: 100%; }
   th { padding: 10px; font-size: 8px; }
   th:first-child, td:first-child { padding-left: 12px; }

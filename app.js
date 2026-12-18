@@ -41,6 +41,7 @@ let editingTransactionId = null;
 let passwordRecoveryMode = false;
 let state = { transactions: [], budgets: { ...defaultBudgets } };
 let monthLoadId = 0;
+let transactionKindFilter = "all";
 
 const escapeHTML = (value) => String(value).replace(/[&<>"']/g, (char) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -101,11 +102,16 @@ function getInstallmentAmounts(amount, count, mode) {
 function updateInstallmentFields() {
   const form = byId("transaction-form");
   const fields = byId("installment-fields");
-  const isInstallmentEligible = transactionType === "expense" && !editingTransactionId;
+  const isRecurring = form.elements.is_recurring?.checked && !editingTransactionId;
+  const isInstallmentEligible = transactionType === "expense" && !editingTransactionId && !isRecurring;
   fields.classList.toggle("hidden", !isInstallmentEligible);
   form.elements.installment_mode.disabled = !isInstallmentEligible;
   form.elements.installment_count.disabled = !isInstallmentEligible;
-  byId("transaction-amount-label").textContent = form.elements.installment_mode.value === "per_installment"
+  byId("recurrence-count-field").classList.toggle("hidden", !isRecurring);
+  form.elements.recurrence_count.disabled = !isRecurring;
+  byId("transaction-amount-label").textContent = isRecurring
+    ? "Valor (R$)"
+    : form.elements.installment_mode.value === "per_installment"
     ? "Valor de cada parcela (R$)"
     : isInstallmentEligible ? "Valor total (R$)" : "Valor (R$)";
 
@@ -224,8 +230,15 @@ function renderReports() {
 
 function renderTransactions() {
   const query = byId("transaction-search").value.trim().toLocaleLowerCase("pt-BR");
-  const transactions = monthTransactions().filter((transaction) =>
-    `${transaction.description} ${transaction.category} ${transaction.is_completed ? "realizada" : "pendente"}`.toLocaleLowerCase("pt-BR").includes(query));
+  const categoryFilter = byId("transaction-category-filter").value;
+  const transactions = monthTransactions().filter((transaction) => {
+    const matchesQuery = `${transaction.description} ${transaction.category} ${transaction.is_completed ? "realizada" : "pendente"}`
+      .toLocaleLowerCase("pt-BR")
+      .includes(query);
+    const matchesKind = transactionKindFilter === "all" || transaction.type === transactionKindFilter;
+    const matchesCategory = !categoryFilter || transaction.category === categoryFilter;
+    return matchesQuery && matchesKind && matchesCategory;
+  });
   byId("transaction-count").textContent = `${transactions.length} ${transactions.length === 1 ? "lançamento" : "lançamentos"}`;
   byId("transaction-table").innerHTML = transactions.map((transaction) => `
     <tr>
@@ -315,6 +328,17 @@ function updateCategories(extraCategory) {
   select.innerHTML = categories.map((category) => `<option value="${escapeHTML(category)}">${escapeHTML(category)}</option>`).join("");
 }
 
+function updateTransactionCategoryFilter() {
+  const select = byId("transaction-category-filter");
+  const selectedCategory = select.value;
+  const categories = [...new Set(state.transactions.map((transaction) => transaction.category))]
+    .sort((a, b) => a.localeCompare(b, "pt-BR"));
+  select.innerHTML = '<option value="">Todas categorias</option>' + categories
+    .map((category) => `<option value="${escapeHTML(category)}">${escapeHTML(category)}</option>`)
+    .join("");
+  if (categories.includes(selectedCategory)) select.value = selectedCategory;
+}
+
 function showLegacyImport() {
   const importedKey = `${LEGACY_STORAGE_KEY}-imported-${currentUser.id}`;
   try {
@@ -358,6 +382,7 @@ async function loadMonthData() {
       ...defaultBudgets,
       ...Object.fromEntries(budgetsResult.data.map((budget) => [budget.category, Number(budget.amount)])),
     };
+    updateTransactionCategoryFilter();
     renderAll();
     hideAppNotice();
   } catch (error) {
@@ -414,6 +439,8 @@ function openTransactionModal(transaction = null) {
   form.elements.is_completed.checked = transaction?.is_completed ?? true;
   form.elements.installment_mode.value = "total";
   form.elements.installment_count.value = 1;
+  form.elements.is_recurring.checked = false;
+  form.elements.recurrence_count.value = 12;
   document.querySelectorAll(".type-option").forEach((button) => button.classList.toggle("active", button.dataset.type === transactionType));
   updateCategories(transaction?.category);
   updateInstallmentFields();
@@ -525,6 +552,16 @@ document.querySelectorAll(".type-option").forEach((button) => button.addEventLis
 byId("installment-mode").addEventListener("change", updateInstallmentFields);
 byId("transaction-form").elements.amount.addEventListener("input", updateInstallmentFields);
 byId("transaction-form").elements.installment_count.addEventListener("input", updateInstallmentFields);
+byId("transaction-form").elements.is_recurring.addEventListener("change", updateInstallmentFields);
+byId("transaction-kind-filter").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-kind]");
+  if (!button) return;
+  transactionKindFilter = button.dataset.kind;
+  byId("transaction-kind-filter").querySelectorAll("[data-kind]").forEach((option) =>
+    option.classList.toggle("active", option === button));
+  renderTransactions();
+});
+byId("transaction-category-filter").addEventListener("change", renderTransactions);
 document.querySelectorAll("[data-month-shift]").forEach((button) => button.addEventListener("click", () => {
   shiftSelectedMonth(Number(button.dataset.monthShift));
 }));
@@ -543,7 +580,13 @@ byId("transaction-form").addEventListener("submit", async (event) => {
   const formData = new FormData(form);
   const transactionId = editingTransactionId;
   const amount = Number(formData.get("amount"));
-  const installmentCount = transactionType === "expense" && !transactionId
+  const isRecurring = formData.get("is_recurring") === "on" && !transactionId;
+  const recurrenceCount = isRecurring ? Number(formData.get("recurrence_count")) : 1;
+  if (isRecurring && (!Number.isInteger(recurrenceCount) || recurrenceCount < 2 || recurrenceCount > 60)) {
+    window.alert("A recorrência deve ter entre 2 e 60 meses.");
+    return;
+  }
+  const installmentCount = transactionType === "expense" && !transactionId && !isRecurring
     ? Number(formData.get("installment_count"))
     : 1;
   const installmentMode = String(formData.get("installment_mode") || "total");
@@ -571,14 +614,20 @@ byId("transaction-form").addEventListener("submit", async (event) => {
       is_completed: formData.get("is_completed") === "on",
     };
     const transactionDate = String(formData.get("date"));
-    const transactions = amountsInCents.map((installmentAmount, index) => ({
-      ...baseTransaction,
-      description: installmentCount > 1
-        ? `${description.slice(0, 70 - ` (${index + 1}/${installmentCount})`.length)} (${index + 1}/${installmentCount})`
-        : description,
-      amount: installmentAmount / 100,
-      transaction_date: installmentDate(transactionDate, index),
-    }));
+    const transactions = isRecurring
+      ? Array.from({ length: recurrenceCount }, (_, index) => ({
+        ...baseTransaction,
+        amount,
+        transaction_date: installmentDate(transactionDate, index),
+      }))
+      : amountsInCents.map((installmentAmount, index) => ({
+        ...baseTransaction,
+        description: installmentCount > 1
+          ? `${description.slice(0, 70 - ` (${index + 1}/${installmentCount})`.length)} (${index + 1}/${installmentCount})`
+          : description,
+        amount: installmentAmount / 100,
+        transaction_date: installmentDate(transactionDate, index),
+      }));
     const { error } = transactionId
       ? await supabase.from("transactions").update({ ...transactions[0], description }).eq("id", transactionId)
       : await supabase.from("transactions").insert(transactions.map((transaction) => ({ user_id: currentUser.id, ...transaction })));

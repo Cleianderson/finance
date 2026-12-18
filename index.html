@@ -146,6 +146,16 @@
           </div>
           <section class="panel transactions-panel">
             <div class="list-toolbar"><div><h2>Movimentações do mês</h2><span class="result-count" id="transaction-count">0 lançamentos</span></div><label class="search-box"><span>⌕</span><input type="search" id="transaction-search" placeholder="Buscar lançamento..." /></label></div>
+            <div class="transaction-filters" aria-label="Filtros de lançamentos">
+              <div class="filter-group" id="transaction-kind-filter">
+                <button type="button" class="filter-chip active" data-kind="all">Todos</button>
+                <button type="button" class="filter-chip" data-kind="income">Ganhos</button>
+                <button type="button" class="filter-chip" data-kind="expense">Gastos</button>
+              </div>
+              <label class="filter-select">Categoria
+                <select id="transaction-category-filter"><option value="">Todas categorias</option></select>
+              </label>
+            </div>
             <div class="table-wrap">
               <table><thead><tr><th>DESCRIÇÃO</th><th>CATEGORIA</th><th>DATA</th><th>STATUS</th><th>VALOR</th><th></th></tr></thead><tbody id="transaction-table"></tbody></table>
             </div>
@@ -191,6 +201,10 @@
           </label>
           <label class="field-label">Quantidade de parcelas<input name="installment_count" type="number" min="1" max="120" step="1" value="1" required /></label>
           <p class="installment-help" id="installment-help" aria-live="polite">O total será dividido entre as parcelas.</p>
+        </div>
+        <div class="recurrence-fields" id="recurrence-fields">
+          <label class="completion-field"><input name="is_recurring" type="checkbox" /><span>Repetir mensalmente</span></label>
+          <label class="field-label" id="recurrence-count-field">Quantidade de meses<input name="recurrence_count" type="number" min="2" max="60" step="1" value="12" /></label>
         </div>
         <div class="field-row">
           <label class="field-label"><span id="transaction-amount-label">Valor total (R$)</span><input name="amount" type="number" min="0.01" step="0.01" placeholder="0,00" required /></label>
